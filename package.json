@@ -1,6 +1,6 @@
 {
   "name": "@themislib/core",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publishConfig": { "access": "public" },
   "description": "Framework-agnostic Redux + Saga state management core, including streaming (Kefir) stores.",
   "keywords": ["redux", "saga", "state-management", "streaming", "kefir"],
@@ -13,7 +13,7 @@
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./*": { "types": "./dist/*.d.ts", "default": "./dist/*.js" }
   },
-  "files": ["dist", "docs", "skills", "scripts", "eslint-plugins", "README.md", "CONTRIBUTING.md"],
+  "files": ["dist", "docs", "skills", "scripts", "eslint-plugins", "README.md", "CONTRIBUTING.md", "CHANGELOG.md"],
   "scripts": {
     "build": "vite build",
     "prepack": "npm run build",
