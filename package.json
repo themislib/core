@@ -1,0 +1,36 @@
+{
+  "name": "@themislib/core",
+  "version": "0.4.0",
+  "publishConfig": { "access": "public" },
+  "description": "Framework-agnostic Redux + Saga state management core, including streaming (Kefir) stores.",
+  "keywords": ["redux", "saga", "state-management", "streaming", "kefir"],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./*": { "types": "./dist/*.d.ts", "default": "./dist/*.js" }
+  },
+  "files": ["dist", "docs", "skills", "scripts", "eslint-plugins", "README.md", "CONTRIBUTING.md"],
+  "scripts": {
+    "build": "vite build",
+    "prepack": "npm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fast-equals": "^6.0.0",
+    "kefir": "^3.8.8",
+    "redux": "^5.0.1",
+    "redux-saga": "^1.4.2",
+    "typed-redux-saga": "^1.5.0"
+  },
+  "devDependencies": {
+    "@types/kefir": "^3.8.11",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.16",
+    "vite-plugin-dts": "^4.5.4",
+    "vitest": "^4.1.11"
+  }
+}
