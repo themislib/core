@@ -1,12 +1,30 @@
 import Kefir, { type Observable, type Property } from "kefir";
 import type { StoreRuntime } from "../../store-runtime";
 import type { StoreSelectorCallback, StoreState } from "../../types";
-import { createCachedSelector } from "./create-cached-selector";
+import {
+  createCachedSelector,
+  createSelectorTrackingContext,
+} from "./create-cached-selector";
 import { areStoreUpdatesLocked } from "./store-update-lock";
-import type { KefirSelectorProperty, SelectorComputationTraceOptions } from "../types";
+import type {
+  KefirSelectorProperty,
+  SelectorComputationTraceOptions,
+  SelectorTrackingContext,
+} from "../types";
 import { shallowEqual } from "fast-equals";
 
 export type { KefirSelectorProperty } from "../types";
+
+const trackingContextByStore = new WeakMap<object, SelectorTrackingContext>();
+
+const getSelectorTrackingContext = (store: object): SelectorTrackingContext => {
+  let trackingContext = trackingContextByStore.get(store);
+  if (!trackingContext) {
+    trackingContext = createSelectorTrackingContext();
+    trackingContextByStore.set(store, trackingContext);
+  }
+  return trackingContext;
+};
 
 export const createKefirPropertyFromSubscribe = <T>(
   getSnapshot: () => T,
@@ -46,6 +64,7 @@ export const createKefirSelectorProperty = <TStore extends StoreRuntime<any, any
 ): KefirSelectorProperty<R> => {
   const cachedSelector = createCachedSelector<StoreState<TStore>, ARGS, R>(selectorFunc, {
     lockUpdatesPredicate: areStoreUpdatesLocked,
+    trackingContext: getSelectorTrackingContext(stateSource),
     ...traceOptions,
   });
   const getSnapshot = () => {
