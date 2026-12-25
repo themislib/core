@@ -26,6 +26,18 @@ export type RefsCounter<
 
 export type AccessedPath = (string | symbol)[];
 
+export interface SelectorTrackingPathNode {
+  key: string | symbol;
+  parent: SelectorTrackingPathNode | null;
+  children: Map<string | symbol, SelectorTrackingPathNode> | null;
+  path: AccessedPath;
+}
+
+export interface SelectorTrackingContext {
+  readonly root: SelectorTrackingPathNode;
+  readonly proxyCache: WeakMap<object, Map<SelectorTrackingPathNode, object>>;
+}
+
 export type CachedSelector<STATE, R, ARGS extends unknown[] = []> = (
   state: STATE,
   ...args: ARGS
@@ -83,6 +95,7 @@ export type SelectorComputationTraceOptions<STATE, R, ARGS extends unknown[] = [
 
 export type CreateCachedSelectorOptions<STATE, R = unknown, ARGS extends unknown[] = []> = {
   lockUpdatesPredicate?: (state: STATE) => boolean;
+  trackingContext?: SelectorTrackingContext;
   traceReporter?: SelectorTraceReporter<STATE, R, ARGS>;
   traceExecution?: boolean;
   traceInvalidation?: boolean;
