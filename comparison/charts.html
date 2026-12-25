@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State-management library comparison — @themislib/core vs jotai vs zustand vs mobx</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --fg:#0f172a; --muted:#64748b; --line:#e2e8f0; --op:#334155; --head-bg:#f1f5f9; color-scheme: light; }
+  :root[data-theme="dark"] { --bg:#0b1220; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8; --line:#334155; --op:#cbd5e1; --head-bg:#0f172a; color-scheme: dark; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#0b1220; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8; --line:#334155; --op:#cbd5e1; --head-bg:#0f172a; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+    font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; transition: background .2s, color .2s; }
+  .header-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+  .theme-btn { flex:none; padding:6px 12px; border:1px solid var(--line); border-radius:99px;
+    background:var(--card); color:var(--fg); font-size:12.5px; font-family:inherit; cursor:pointer; }
+  .theme-btn:hover { border-color:var(--muted); }
+  .wrap { max-width: 1080px; margin:0 auto; padding: 40px 24px 64px; }
+  header h1 { font-size: 22px; letter-spacing:-0.02em; margin:0 0 6px; }
+  header .sub { color:var(--muted); font-size:13px; margin:0 0 4px; }
+  header .scale-note { color:var(--muted); font-size:12px; }
+  .head { display:grid; grid-template-columns:minmax(160px, 1fr) repeat(4, minmax(130px, 1fr)); align-items:center; gap:10px;
+    padding:6px 18px; border-bottom:1px solid var(--line); background:var(--head-bg); }
+  .head .lib { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:600;
+    color:var(--muted); text-transform:uppercase; letter-spacing:0.03em; }
+  .head .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:24px; overflow:hidden; }
+  .sec-head { display:flex; align-items:baseline; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .sec-head h2 { font-size:15px; margin:0; letter-spacing:-0.01em; }
+  .sec-head .unit { color:var(--muted); font-size:12px; }
+  .row { display:grid; grid-template-columns:minmax(160px, 1fr) repeat(4, minmax(130px, 1fr)); align-items:center; gap:10px;
+    padding:7px 18px; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:none; }
+  .op { font-size:12.5px; color:var(--op); }
+  .track { display:flex; align-items:center; gap:7px; min-width:0; }
+  .bar { height:16px; border-radius:4px; }
+  .val { font-size:11px; font-variant-numeric: tabular-nums; font-weight:600; color:var(--op); white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="header-top">
+    <div>
+      <h1>State-management library comparison</h1>
+      <p class="sub">@themislib/core vs jotai vs zustand vs mobx — 10 scenarios · Node 27 · Apple Silicon</p>
+      <p class="scale-note">Lower is better. Bar length is on a log scale (values span ~5 orders of magnitude); exact values are shown.</p>
+    </div>
+    <button id="themeToggle" class="theme-btn" type="button">🌙 Dark</button>
+  </div>
+</header>
+<section><div class="sec-head"><h2>Reads</h2><span class="unit">ns/op</span></div><div class="head"><div></div><div class="lib"><span class="dot" style="background:#2563eb"></span>@themislib/core</div><div class="lib"><span class="dot" style="background:#059669"></span>jotai</div><div class="lib"><span class="dot" style="background:#d97706"></span>zustand</div><div class="lib"><span class="dot" style="background:#7c3aed"></span>mobx</div></div><div class="row"><div class="op">counter</div><div class="track"><div class="bar" style="width:2.0%;background:#2563eb"></div><div class="val">3.0ns</div></div><div class="track"><div class="bar" style="width:34.0%;background:#059669"></div><div class="val">147ns</div></div><div class="track"><div class="bar" style="width:8.1%;background:#d97706"></div><div class="val">6.3ns</div></div><div class="track"><div class="bar" style="width:16.7%;background:#7c3aed"></div><div class="val">18.0ns</div></div></div><div class="row"><div class="op">derived value</div><div class="track"><div class="bar" style="width:5.5%;background:#2563eb"></div><div class="val">4.6ns</div></div><div class="track"><div class="bar" style="width:32.1%;background:#059669"></div><div class="val">117ns</div></div><div class="track"><div class="bar" style="width:8.0%;background:#d97706"></div><div class="val">6.2ns</div></div><div class="track"><div class="bar" style="width:25.5%;background:#7c3aed"></div><div class="val">52.0ns</div></div></div><div class="row"><div class="op">item by id</div><div class="track"><div class="bar" style="width:5.7%;background:#2563eb"></div><div class="val">4.7ns</div></div><div class="track"><div class="bar" style="width:32.5%;background:#059669"></div><div class="val">122ns</div></div><div class="track"><div class="bar" style="width:7.1%;background:#d97706"></div><div class="val">5.6ns</div></div><div class="track"><div class="bar" style="width:30.2%;background:#7c3aed"></div><div class="val">92.0ns</div></div></div><div class="row"><div class="op">derived count (1k)</div><div class="track"><div class="bar" style="width:50.8%;background:#2563eb"></div><div class="val">1.1µs</div></div><div class="track"><div class="bar" style="width:32.1%;background:#059669"></div><div class="val">117ns</div></div><div class="track"><div class="bar" style="width:50.8%;background:#d97706"></div><div class="val">1.1µs</div></div><div class="track"><div class="bar" style="width:80.0%;background:#7c3aed"></div><div class="val">39µs</div></div></div><div class="row"><div class="op">async status</div><div class="track"><div class="bar" style="width:5.2%;background:#2563eb"></div><div class="val">4.4ns</div></div><div class="track"><div class="bar" style="width:32.3%;background:#059669"></div><div class="val">119ns</div></div><div class="track"><div class="bar" style="width:4.6%;background:#d97706"></div><div class="val">4.1ns</div></div><div class="track"><div class="bar" style="width:16.3%;background:#7c3aed"></div><div class="val">17.0ns</div></div></div><div class="row"><div class="op">derived isValid</div><div class="track"><div class="bar" style="width:22.0%;background:#2563eb"></div><div class="val">34.0ns</div></div><div class="track"><div class="bar" style="width:32.3%;background:#059669"></div><div class="val">120ns</div></div><div class="track"><div class="bar" style="width:21.5%;background:#d97706"></div><div class="val">32.0ns</div></div><div class="track"><div class="bar" style="width:35.4%;background:#7c3aed"></div><div class="val">174ns</div></div></div><div class="row"><div class="op">deep value</div><div class="track"><div class="bar" style="width:5.7%;background:#2563eb"></div><div class="val">4.7ns</div></div><div class="track"><div class="bar" style="width:32.6%;background:#059669"></div><div class="val">124ns</div></div><div class="track"><div class="bar" style="width:6.2%;background:#d97706"></div><div class="val">5.0ns</div></div><div class="track"><div class="bar" style="width:34.7%;background:#7c3aed"></div><div class="val">160ns</div></div></div><div class="row"><div class="op">batch values</div><div class="track"><div class="bar" style="width:9.0%;background:#2563eb"></div><div class="val">7.0ns</div></div><div class="track"><div class="bar" style="width:32.7%;background:#059669"></div><div class="val">125ns</div></div><div class="track"><div class="bar" style="width:6.2%;background:#d97706"></div><div class="val">5.0ns</div></div><div class="track"><div class="bar" style="width:23.9%;background:#7c3aed"></div><div class="val">43.0ns</div></div></div></section><section><div class="sec-head"><h2>Writes</h2><span class="unit">ns/op</span></div><div class="head"><div></div><div class="lib"><span class="dot" style="background:#2563eb"></span>@themislib/core</div><div class="lib"><span class="dot" style="background:#059669"></span>jotai</div><div class="lib"><span class="dot" style="background:#d97706"></span>zustand</div><div class="lib"><span class="dot" style="background:#7c3aed"></span>mobx</div></div><div class="row"><div class="op">increment</div><div class="track"><div class="bar" style="width:28.5%;background:#2563eb"></div><div class="val">350ns</div></div><div class="track"><div class="bar" style="width:33.2%;background:#059669"></div><div class="val">561ns</div></div><div class="track"><div class="bar" style="width:2.0%;background:#d97706"></div><div class="val">25.0ns</div></div><div class="track"><div class="bar" style="width:14.9%;background:#7c3aed"></div><div class="val">90.0ns</div></div></div><div class="row"><div class="op">set item (1k map)</div><div class="track"><div class="bar" style="width:79.9%;background:#2563eb"></div><div class="val">59µs</div></div><div class="track"><div class="bar" style="width:80.0%;background:#059669"></div><div class="val">59µs</div></div><div class="track"><div class="bar" style="width:79.8%;background:#d97706"></div><div class="val">58µs</div></div><div class="track"><div class="bar" style="width:40.8%;background:#7c3aed"></div><div class="val">1.2µs</div></div></div><div class="row"><div class="op">toggle (1k)</div><div class="track"><div class="bar" style="width:54.5%;background:#2563eb"></div><div class="val">4.7µs</div></div><div class="track"><div class="bar" style="width:54.9%;background:#059669"></div><div class="val">4.9µs</div></div><div class="track"><div class="bar" style="width:53.3%;background:#d97706"></div><div class="val">4.1µs</div></div><div class="track"><div class="bar" style="width:24.9%;background:#7c3aed"></div><div class="val">245ns</div></div></div><div class="row"><div class="op">set field</div><div class="track"><div class="bar" style="width:29.3%;background:#2563eb"></div><div class="val">379ns</div></div><div class="track"><div class="bar" style="width:33.4%;background:#059669"></div><div class="val">573ns</div></div><div class="track"><div class="bar" style="width:5.1%;background:#d97706"></div><div class="val">34.0ns</div></div><div class="track"><div class="bar" style="width:12.9%;background:#7c3aed"></div><div class="val">74.0ns</div></div></div><div class="row"><div class="op">set deep</div><div class="track"><div class="bar" style="width:28.3%;background:#2563eb"></div><div class="val">345ns</div></div><div class="track"><div class="bar" style="width:30.7%;background:#059669"></div><div class="val">436ns</div></div><div class="track"><div class="bar" style="width:2.4%;background:#d97706"></div><div class="val">26.0ns</div></div><div class="track"><div class="bar" style="width:20.3%;background:#7c3aed"></div><div class="val">155ns</div></div></div><div class="row"><div class="op">set all (batch)</div><div class="track"><div class="bar" style="width:29.3%;background:#2563eb"></div><div class="val">380ns</div></div><div class="track"><div class="bar" style="width:30.1%;background:#059669"></div><div class="val">413ns</div></div><div class="track"><div class="bar" style="width:3.8%;background:#d97706"></div><div class="val">30.0ns</div></div><div class="track"><div class="bar" style="width:20.0%;background:#7c3aed"></div><div class="val">150ns</div></div></div></section><section><div class="sec-head"><h2>Notification & async</h2><span class="unit">µs</span></div><div class="head"><div></div><div class="lib"><span class="dot" style="background:#2563eb"></span>@themislib/core</div><div class="lib"><span class="dot" style="background:#059669"></span>jotai</div><div class="lib"><span class="dot" style="background:#d97706"></span>zustand</div><div class="lib"><span class="dot" style="background:#7c3aed"></span>mobx</div></div><div class="row"><div class="op">async load</div><div class="track"><div class="bar" style="width:14.1%;background:#2563eb"></div><div class="val">16.2µs</div></div><div class="track"><div class="bar" style="width:9.0%;background:#059669"></div><div class="val">9.5µs</div></div><div class="track"><div class="bar" style="width:7.0%;background:#d97706"></div><div class="val">7.7µs</div></div><div class="track"><div class="bar" style="width:12.2%;background:#7c3aed"></div><div class="val">13.3µs</div></div></div><div class="row"><div class="op">notify granularity</div><div class="track"><div class="bar" style="width:80.0%;background:#2563eb"></div><div class="val">14.9ms</div></div><div class="track"><div class="bar" style="width:14.5%;background:#059669"></div><div class="val">16.8µs</div></div><div class="track"><div class="bar" style="width:7.9%;background:#d97706"></div><div class="val">8.5µs</div></div><div class="track"><div class="bar" style="width:16.2%;background:#7c3aed"></div><div class="val">20.1µs</div></div></div><div class="row"><div class="op">notify reaction</div><div class="track"><div class="bar" style="width:80.0%;background:#2563eb"></div><div class="val">14.9ms</div></div><div class="track"><div class="bar" style="width:3.2%;background:#059669"></div><div class="val">5.2µs</div></div><div class="track"><div class="bar" style="width:5.2%;background:#d97706"></div><div class="val">6.4µs</div></div><div class="track"><div class="bar" style="width:2.0%;background:#7c3aed"></div><div class="val">4.6µs</div></div></div></section></div>
+<script>
+  const btn = document.getElementById('themeToggle');
+  const root = document.documentElement;
+  const isDark = () => {
+    const t = root.getAttribute('data-theme');
+    if (t) return t === 'dark';
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  const apply = (dark) => {
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    btn.textContent = dark ? '☀️ Light' : '🌙 Dark';
+  };
+  apply(isDark());
+  btn.addEventListener('click', () => apply(!isDark()));
+</script>
+</body></html>
