@@ -1,7 +1,7 @@
-import { ReactStore } from "@themislib/themis/react-store";
-import { Store } from "@themislib/themis/svelte-store";
-import { StreamingStore } from "@themislib/themis/streaming-store";
-import { createAction, createAsyncAction } from "@themislib/themis/utils/store/create-action";
+import { StreamingStore } from "@themislib/core/streaming-store";
+import { StreamingStore } from "@themislib/core/streaming-store";
+import { StreamingStore } from "@themislib/core/streaming-store";
+import { createAction, createAsyncAction } from "@themislib/core/utils/store/create-action";
 import { todoItemsReducer } from "./todo-items-slice";
 
 export const addTodo = createAction("todo-items/add");

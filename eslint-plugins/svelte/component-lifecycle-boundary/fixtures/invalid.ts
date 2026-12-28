@@ -1,5 +1,5 @@
 import { onMount } from "svelte";
-import { getDispatch } from "@themislib/themis/svelte-store";
+import { getDispatch } from "@themislib/core/svelte-store";
 
 onMount(() => {
   const dispatch = getDispatch();

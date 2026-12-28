@@ -1,4 +1,4 @@
-import { waitFor } from "@themislib/themis/saga";
+import { waitFor } from "@themislib/core/saga";
 
 export function* todosSaga() {
   yield* waitFor((state) => state.todos.ready, [], (ready) => ready === true, 5000);

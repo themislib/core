@@ -12,7 +12,7 @@ triggers:
   - setup redux saga
   - add redux to svelte
   - add redux to react
-  - setup ReactStore
+  - setup StreamingStore
   - setup StreamingStore
   - setup redux in node
   - initialize state management
@@ -27,8 +27,8 @@ Before editing code or docs under this skill:
 - **MUST** cite the applicable skills/docs in the implementation plan or completion handoff, including the rules used.
 - **MUST** include verifier-ready evidence: searches, tests, or diff checks proving the cited rules were followed.
 - **MUST** decide and record exactly one concrete Store family for the app/package/code path before creating or editing setup files.
-- **MUST** collect concrete routing evidence first: Svelte/SvelteKit evidence chooses `Store`; React evidence chooses `ReactStore`; Node/server/worker/CLI/test/no-UI or observable evidence chooses `StreamingStore` by default.
-- **MUST** keep `Store`, `ReactStore`, and `StreamingStore` mutually exclusive inside one app/package/code path. Separate apps in a mixed repository may choose different families only when their files and runtime lifecycles are isolated.
+- **MUST** collect concrete routing evidence first: Svelte/SvelteKit evidence chooses `Store`; React evidence chooses `StreamingStore`; Node/server/worker/CLI/test/no-UI or observable evidence chooses `StreamingStore` by default.
+- **MUST** keep `Store`, `StreamingStore`, and `StreamingStore` mutually exclusive inside one app/package/code path. Separate apps in a mixed repository may choose different families only when their files and runtime lifecycles are isolated.
 - **MUST** keep active greenfield setup routing on this root setup skill, not under a family-specific setup path.
 - **SHOULD** stop and ask when rules conflict or scope is unclear.
 - **NEVER** claim completion when a required skill/doc was skipped or the handoff lacks compliance evidence.
@@ -41,15 +41,15 @@ Make this decision before creating `store.ts`, selectors, root lifecycle wiring,
 
 | Evidence in the target app/package/code path | Choose | Import | Read next |
 | --- | --- | --- | --- |
-| Concrete Svelte/SvelteKit evidence: svelte.config.*, .svelte files, SvelteKit +layout/+page, imports from svelte, $selector template reads, Svelte readable expectations | Svelte Store family | Store from @themislib/themis/svelte-store | ../svelte/SKILL.md, ../svelte/component-integration/SKILL.md, ../svelte/selectors/SKILL.md |
-| Concrete React evidence: React dependencies in the app path, JSX/TSX React components/hooks, imports from react, ReactStore, Preact React signal selectors, direct signal reads, or necessary .useValue(...args) fallback reads | React Store family | ReactStore from @themislib/themis/react-store | ../react/SKILL.md, ../react/store/SKILL.md, ../react/selectors/SKILL.md |
-| Node services, server routes, background workers, CLIs, scripts, test harnesses, no-UI paths, Kefir/observable selector arguments, or no concrete Svelte/React evidence | Streaming Store family by default | StreamingStore from @themislib/themis/streaming-store | ../streaming/SKILL.md, ../streaming/store/SKILL.md, ../streaming/selectors/SKILL.md, ../streaming/selector-lifecycle/SKILL.md |
+| Concrete Svelte/SvelteKit evidence: svelte.config.*, .svelte files, SvelteKit +layout/+page, imports from svelte, $selector template reads, Svelte readable expectations | Svelte Store family | StreamingStore from @themislib/core/streaming-store | ../svelte/SKILL.md, ../svelte/component-integration/SKILL.md, ../svelte/selectors/SKILL.md |
+| Concrete React evidence: React dependencies in the app path, JSX/TSX React components/hooks, imports from react, StreamingStore, Preact React signal selectors, direct signal reads, or necessary .useValue(...args) fallback reads | React Store family | ReactStreamingStore from @themislib/core/streaming-store | ../react/SKILL.md, ../react/store/SKILL.md, ../react/selectors/SKILL.md |
+| Node services, server routes, background workers, CLIs, scripts, test harnesses, no-UI paths, Kefir/observable selector arguments, or no concrete Svelte/React evidence | Streaming Store family by default | StreamingStreamingStore from @themislib/core/streaming-store | ../streaming/SKILL.md, ../streaming/store/SKILL.md, ../streaming/selectors/SKILL.md, ../streaming/selector-lifecycle/SKILL.md |
 
-**Mutual exclusivity rule:** one app/package/code path must not mix concrete Store families. Do not import more than one of `Store`, `ReactStore`, and `StreamingStore` into the same setup path, do not mix Svelte readable `$selector` patterns with React `.useValue(...)` or Kefir observables, and do not reuse lifecycle examples across families except as explicit contrast notes.
+**Mutual exclusivity rule:** one app/package/code path must not mix concrete Store families. Do not import more than one of `Store`, `StreamingStore`, and `StreamingStore` into the same setup path, do not mix Svelte readable `$selector` patterns with React `.useValue(...)` or Kefir observables, and do not reuse lifecycle examples across families except as explicit contrast notes.
 
 ## Installation workflow
 
-Choose a bundle using `../SKILL.md` — **Consumer skill install routing**. Follow `@themislib/themis/docs/INSTALLATION.md`, the sole owner of installation operations:
+Choose a bundle using `../SKILL.md` — **Consumer skill install routing**. Follow `@themislib/core/docs/INSTALLATION.md`, the sole owner of installation operations:
 
 - **Consumer package installation** — package/runtime dependencies, the selected family's peers, and the optional saga-test helper.
 - **Explicit skill installation** and **Consumer CLI and bundle selection** — explicit commands, bundle contents, destinations, compatibility links, collision handling, and refresh behavior. Narrowing a bundle removes previously manifest-owned family files; it does not add Core alongside every earlier family.
@@ -74,7 +74,7 @@ Read only the selected row. These leaves own the concrete examples formerly embe
 | Family | Construction and app lifetime | Selector authoring and consumption |
 | --- | --- | --- |
 | Svelte Store | `../svelte/store/SKILL.md` — **Correct import and class choice**, **Lifecycle rules**, **App saga lifetime**; `../svelte/component-integration/SKILL.md` — **Root layout wiring**, **Template and handler wiring** | `../svelte/selectors/SKILL.md` — **Choose the factory**, **Examples**; `../svelte/selector-lifecycle/SKILL.md` — **Call-mode map** |
-| React Store | `../react/store/SKILL.md` — **Correct import and class choice**, **Lifecycle rules**; `../react/component-integration/SKILL.md` — **Create and configure ReactStore**, **Initialize before React renders selector users**, **Dispose at the same owner boundary**, **Start app sagas explicitly**, **Component reads and dispatch** | `../react/selectors/SKILL.md` — **Authoring rules**, **Selector caching**; `../react/selector-lifecycle/SKILL.md` — **Call-mode map** |
+| React Store | `../react/store/SKILL.md` — **Correct import and class choice**, **Lifecycle rules**; `../react/component-integration/SKILL.md` — **Create and configure StreamingStore**, **Initialize before React renders selector users**, **Dispose at the same owner boundary**, **Start app sagas explicitly**, **Component reads and dispatch** | `../react/selectors/SKILL.md` — **Authoring rules**, **Selector caching**; `../react/selector-lifecycle/SKILL.md` — **Call-mode map** |
 | Streaming Store | `../streaming/store/SKILL.md` — **Correct import and class choice**, **Lifecycle rules**, **Process bootstrap** | `../streaming/selectors/SKILL.md` — **Authoring rules**, **Call forms**, **Selector caching**; `../streaming/selector-lifecycle/SKILL.md` — **Lifecycle map**, **Consumer subscription ownership** |
 
 ## Shared implementation references

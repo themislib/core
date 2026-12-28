@@ -1,4 +1,4 @@
-import { waitFor, takeEveryFromSelector } from "@themislib/themis/saga";
+import { waitFor, takeEveryFromSelector } from "@themislib/core/saga";
 import { selectTodoById, selectTodosByFilter } from "../todos/todos-selectors";
 
 export const selectTodoByObject = store.createSelector((state, { id }) => state.todos.map[id]);
