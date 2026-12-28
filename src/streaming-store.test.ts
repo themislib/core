@@ -2,6 +2,7 @@ import Kefir from 'kefir';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { StreamingStore } from './streaming-store';
 import { sagaManager } from './slices/saga-manager/sagas/manager';
+import { getRegisteredSelectorCountForStore } from './utils/selector-core/kefir-selector';
 
 const mockSagaTask = { cancel: vi.fn() };
 const mockSagaMiddleware = Object.assign(
@@ -298,5 +299,52 @@ describe('StreamingStore', () => {
     subscription.unsubscribe();
 
     expect(values).toEqual([5, 6]);
+  });
+
+  it('unregisters a selector once its last subscriber leaves', () => {
+    const store = new StreamingStore({ counter: counterReducer });
+    store.init();
+    const select = store.createSelector((state) => state.counter.count);
+
+    expect(getRegisteredSelectorCountForStore(store)).toBe(0);
+
+    const subscription = select().observe(() => {});
+    expect(getRegisteredSelectorCountForStore(store)).toBe(1);
+
+    subscription.unsubscribe();
+    expect(getRegisteredSelectorCountForStore(store)).toBe(0);
+  });
+
+  it('keeps a selector registered while a second subscriber remains', () => {
+    const store = new StreamingStore({ counter: counterReducer });
+    store.init();
+    const select = store.createSelector((state) => state.counter.count);
+
+    const output = select();
+    const first = output.observe(() => {});
+    const second = output.observe(() => {});
+
+    expect(getRegisteredSelectorCountForStore(store)).toBe(1);
+
+    first.unsubscribe();
+    expect(getRegisteredSelectorCountForStore(store)).toBe(1);
+
+    second.unsubscribe();
+    expect(getRegisteredSelectorCountForStore(store)).toBe(0);
+  });
+
+  it('re-reads current state after an output is released and re-subscribed', () => {
+    const store = new StreamingStore({ counter: counterReducer });
+    store.init();
+    const select = store.createSelector((state) => state.counter.count);
+
+    select().observe(() => {}).unsubscribe();
+
+    store.dispatch({ type: 'counter/set', payload: 7 });
+
+    const values: number[] = [];
+    const subscription = select().observe((value) => values.push(value));
+    expect(values).toEqual([7]);
+    subscription.unsubscribe();
   });
 });

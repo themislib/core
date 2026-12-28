@@ -42,6 +42,16 @@ const registerSelectorReset = (
   selectors.add(selector);
 };
 
+const unregisterSelectorReset = (
+  store: object,
+  selector: CachedSelector<any, any, any[]>
+): void => {
+  const selectors = selectorResetsByStore.get(store);
+  if (selectors) {
+    selectors.delete(selector);
+  }
+};
+
 export const disposeSelectorsForStore = (store: object): void => {
   const selectors = selectorResetsByStore.get(store);
   if (selectors) {
@@ -58,6 +68,9 @@ export const disposeSelectorsForStore = (store: object): void => {
     trackingContextByStore.delete(store);
   }
 };
+
+export const getRegisteredSelectorCountForStore = (store: object): number =>
+  selectorResetsByStore.get(store)?.size ?? 0;
 
 export const createKefirPropertyFromSubscribe = <T>(
   getSnapshot: () => T,
@@ -100,7 +113,6 @@ export const createKefirSelectorProperty = <TStore extends StoreRuntime<any, any
     trackingContext: getSelectorTrackingContext(stateSource),
     ...traceOptions,
   });
-  registerSelectorReset(stateSource, cachedSelector);
   const getSnapshot = () => {
     if (!getArgsSnapshot) {
       throw new Error("Cannot synchronously snapshot selector observable arguments.");
@@ -119,19 +131,22 @@ export const createKefirSelectorProperty = <TStore extends StoreRuntime<any, any
     ? selected.toProperty(getSnapshot)
     : selected.toProperty()) as Property<R, any>;
 
-  if (!onInactive) {
-    return { property: selectedProperty, getSnapshot };
-  }
-
+  // Register the cached selector only while the output is actively watched, so a
+  // long-lived Store does not retain selectors for outputs that were evicted when
+  // their last subscriber left. On deactivation the selector is reset (releasing
+  // its retained state/result/args/accessed-paths) and unregistered.
   const property = (Kefir.stream<R, any>((emitter) => {
     const subscription = selectedProperty.observe({
       value: (value) => emitter.value(value),
       error: (error) => emitter.error(error),
       end: () => emitter.end(),
     });
+    registerSelectorReset(stateSource, cachedSelector);
     return () => {
       subscription.unsubscribe();
-      onInactive();
+      unregisterSelectorReset(stateSource, cachedSelector);
+      resetSelector(cachedSelector);
+      onInactive?.();
     };
   }).toProperty(getArgsSnapshot ? getSnapshot : undefined) as Property<R, any>);
 
