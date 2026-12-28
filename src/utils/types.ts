@@ -26,16 +26,15 @@ export type RefsCounter<
 
 export type AccessedPath = (string | symbol)[];
 
-export interface SelectorTrackingPathNode {
-  key: string | symbol;
-  parent: SelectorTrackingPathNode | null;
-  children: Map<string | symbol, SelectorTrackingPathNode> | null;
-  path: AccessedPath;
+export interface SelectorPathCache {
+  primary: Map<string, AccessedPath>;
+  backup: Map<string, AccessedPath>;
+  maxSize: number;
 }
 
 export interface SelectorTrackingContext {
-  readonly root: SelectorTrackingPathNode;
-  readonly proxyCache: WeakMap<object, Map<SelectorTrackingPathNode, object>>;
+  readonly pathCache: SelectorPathCache;
+  readonly proxyCache: WeakMap<object, Map<string, object>>;
 }
 
 export type CachedSelector<STATE, R, ARGS extends unknown[] = []> = (

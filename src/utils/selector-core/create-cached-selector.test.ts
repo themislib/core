@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCachedSelector, renderAccessedPaths } from "./create-cached-selector";
+import {
+  createCachedSelector,
+  createSelectorTrackingContext,
+  renderAccessedPaths,
+} from "./create-cached-selector";
 
 const allTraceCategories = {
   traceExecution: true,
@@ -264,5 +268,27 @@ describe("createCachedSelector tracking proxy cache", () => {
     expect(cachedNested(nestedChanged)).toBe("nested-2");
     expect(cachedFlat(nestedChanged)).toBe("flat-2");
     expect(selectFlat).toHaveBeenCalledTimes(2);
+  });
+
+  it("bounds the accessed-path cache by rotating primary and backup generations", () => {
+    const trackingContext = createSelectorTrackingContext(3);
+    const selector = createCachedSelector(
+      (state: Record<string, number>, key: string) => state[key],
+      { trackingContext }
+    );
+
+    // Access far more distinct paths than the cache can hold.
+    for (let i = 0; i < 20; i++) {
+      expect(selector({ [`k${i}`]: i }, `k${i}`)).toBe(i);
+    }
+
+    // Two generations (primary + backup) of at most maxSize entries each.
+    expect(
+      trackingContext.pathCache.primary.size + trackingContext.pathCache.backup.size
+    ).toBeLessThanOrEqual(6);
+
+    // A recently accessed path still resolves and memoizes correctly.
+    expect(selector({ k19: 19 }, "k19")).toBe(19);
+    expect(selector({ k19: 19 }, "k19")).toBe(19);
   });
 });

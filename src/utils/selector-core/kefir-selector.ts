@@ -53,7 +53,8 @@ export const disposeSelectorsForStore = (store: object): void => {
 
   const trackingContext = trackingContextByStore.get(store);
   if (trackingContext) {
-    trackingContext.root.children = null;
+    trackingContext.pathCache.primary.clear();
+    trackingContext.pathCache.backup.clear();
     trackingContextByStore.delete(store);
   }
 };

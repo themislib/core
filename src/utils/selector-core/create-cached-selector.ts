@@ -6,8 +6,8 @@ import type {
   SelectorArgumentChange,
   SelectorInvalidationReason,
   SelectorResultOutcome,
+  SelectorPathCache,
   SelectorTrackingContext,
-  SelectorTrackingPathNode,
 } from "../types";
 
 export type {
@@ -22,8 +22,8 @@ export type {
   SelectorResultOutcome,
   SelectorTrace,
   SelectorTraceReporter,
+  SelectorPathCache,
   SelectorTrackingContext,
-  SelectorTrackingPathNode,
 } from "../types";
 
 const proxyValuesWeakMap = new WeakMap<object, unknown>();
@@ -107,68 +107,90 @@ const isCollectionLike = (item: object): boolean => {
 
 // Selectors share a single Proxy per (state object, path) via a shared tracking
 // context, instead of each selector building its own Proxy tree. The get trap is
-// context-free: it reads the currently-executing selector's accessed-nodes set
+// context-free: it reads the currently-executing selector's accessed-paths set
 // from a transient module-level pointer (set/restored with try/finally around
-// each selector run). Accessed paths are a persistent trie whose nodes carry a
-// precomputed path array, so string path metadata is only materialized when a
+// each selector run). Accessed paths are stored in a bounded rotating cache
+// (primary + backup generations) so a long-lived session does not accumulate
+// distinct path metadata without bound: when the primary generation fills, it
+// rotates to backup, the old backup is cleared and becomes the new primary, and
+// the oldest paths are evicted. String path metadata is only materialized when a
 // trace reporter is configured.
-let activeAccessedNodes: Set<SelectorTrackingPathNode> | null = null;
+const DEFAULT_PATH_CACHE_SIZE = 1000;
+const pathKeySeparator = "\u0001";
 
-const createPathNode = (
-  key: string | symbol,
-  parent: SelectorTrackingPathNode | null,
-  path: AccessedPath
-): SelectorTrackingPathNode => ({
-  key,
-  parent,
-  children: null,
-  path,
+let activeAccessedPaths: Set<AccessedPath> | null = null;
+
+const createPathCache = (maxSize: number): SelectorPathCache => ({
+  primary: new Map(),
+  backup: new Map(),
+  maxSize,
 });
 
-export const createSelectorTrackingContext = (): SelectorTrackingContext => ({
-  root: createPathNode("", null, []),
+const rotatePathCache = (cache: SelectorPathCache): void => {
+  const oldPrimary = cache.primary;
+  const oldBackup = cache.backup;
+  oldBackup.clear();
+  cache.primary = oldBackup;
+  cache.backup = oldPrimary;
+};
+
+const buildPathKey = (parentPathKey: string, segment: string | symbol): string => {
+  const encoded = typeof segment === "symbol" ? String(segment) : segment;
+  const encodedSegment = `${encoded.length}:${encoded}`;
+  return parentPathKey === "" ? encodedSegment : parentPathKey + pathKeySeparator + encodedSegment;
+};
+
+const getOrCreatePath = (
+  cache: SelectorPathCache,
+  pathKey: string,
+  parentPath: AccessedPath,
+  segment: string | symbol
+): AccessedPath => {
+  const primaryPath = cache.primary.get(pathKey);
+  if (primaryPath !== undefined) {
+    return primaryPath;
+  }
+
+  const backupPath = cache.backup.get(pathKey);
+  if (backupPath !== undefined) {
+    return backupPath;
+  }
+
+  const path = [...parentPath, segment];
+  if (cache.primary.size >= cache.maxSize) {
+    rotatePathCache(cache);
+  }
+  cache.primary.set(pathKey, path);
+  return path;
+};
+
+export const createSelectorTrackingContext = (
+  maxSize = DEFAULT_PATH_CACHE_SIZE
+): SelectorTrackingContext => ({
+  pathCache: createPathCache(maxSize),
   proxyCache: new WeakMap(),
 });
-
-const getOrCreateChild = (
-  parent: SelectorTrackingPathNode,
-  key: string | symbol
-): SelectorTrackingPathNode => {
-  let children = parent.children;
-  if (children === null) {
-    children = new Map();
-    parent.children = children;
-  }
-
-  const existing = children.get(key);
-  if (existing !== undefined) {
-    return existing;
-  }
-
-  const child = createPathNode(key, parent, [...parent.path, key]);
-  children.set(key, child);
-  return child;
-};
 
 export const createTrackingProxy = <T>(
   target: T,
   context: SelectorTrackingContext,
-  parentNode: SelectorTrackingPathNode = context.root
+  parentPathKey = "",
+  parentPath: AccessedPath = []
 ): T => {
   if (target === null || target === undefined || typeof target !== "object") {
     return target;
   }
 
   const rawTarget = getRawValue(target) as object;
-  let proxiesByNode = context.proxyCache.get(rawTarget);
-  if (proxiesByNode) {
-    const cachedProxy = proxiesByNode.get(parentNode);
+  let proxiesByPath = context.proxyCache.get(rawTarget);
+  if (proxiesByPath) {
+    const cachedProxy = proxiesByPath.get(parentPathKey);
     if (cachedProxy) {
       return cachedProxy as T;
     }
   } else {
-    proxiesByNode = new Map();
-    context.proxyCache.set(rawTarget, proxiesByNode);
+    proxiesByPath = new Map();
+    context.proxyCache.set(rawTarget, proxiesByPath);
   }
 
   const proxy = new Proxy(rawTarget, {
@@ -182,10 +204,11 @@ export const createTrackingProxy = <T>(
         return value;
       }
 
-      const node = getOrCreateChild(parentNode, prop);
-      const accessed = activeAccessedNodes;
+      const pathKey = buildPathKey(parentPathKey, prop);
+      const path = getOrCreatePath(context.pathCache, pathKey, parentPath, prop);
+      const accessed = activeAccessedPaths;
       if (accessed) {
-        accessed.add(node);
+        accessed.add(path);
       }
 
       if (
@@ -194,7 +217,7 @@ export const createTrackingProxy = <T>(
         !Array.isArray(value) &&
         !isCollectionLike(value)
       ) {
-        return createTrackingProxy(value, context, node);
+        return createTrackingProxy(value, context, pathKey, path);
       }
 
       return value;
@@ -202,20 +225,20 @@ export const createTrackingProxy = <T>(
   });
 
   proxyValuesWeakMap.set(proxy, rawTarget);
-  proxiesByNode.set(parentNode, proxy);
+  proxiesByPath.set(parentPathKey, proxy);
 
   return proxy as T;
 };
 
-const isNodeChanged = <STATE>(
-  node: SelectorTrackingPathNode,
+const isPathChanged = <STATE>(
+  path: AccessedPath,
   prevState: STATE,
   nextState: STATE
 ): boolean => {
   let prev: any = prevState;
   let next: any = nextState;
 
-  for (const key of node.path) {
+  for (const key of path) {
     prev = prev ? prev[key] : undefined;
     next = next ? next[key] : undefined;
     if (prev === next) {
@@ -229,21 +252,21 @@ const isNodeChanged = <STATE>(
 export const hasStateChanged = <STATE>(
   oldState: STATE,
   newState: STATE,
-  accessedNodes: Set<SelectorTrackingPathNode>,
-  changedNodes?: Set<SelectorTrackingPathNode>
+  accessedPaths: Set<AccessedPath>,
+  changedPaths?: Set<AccessedPath>
 ): boolean => {
   let anyChanged = false;
 
-  for (const node of accessedNodes) {
-    if (!isNodeChanged(node, oldState, newState)) {
+  for (const path of accessedPaths) {
+    if (!isPathChanged(path, oldState, newState)) {
       continue;
     }
 
-    if (!changedNodes) {
+    if (!changedPaths) {
       return true;
     }
 
-    changedNodes.add(node);
+    changedPaths.add(path);
     anyChanged = true;
   }
 
@@ -282,17 +305,17 @@ const getChangedArguments = (
 };
 
 const materializePathMetadata = (
-  nodes: Set<SelectorTrackingPathNode> | undefined,
+  paths: Set<AccessedPath> | undefined,
   argumentPropertyKeys: Set<string | symbol>
 ): { accessedPaths: Set<string>; parsedPaths: Map<string, AccessedPath> } => {
   const accessedPaths = new Set<string>();
   const parsedPaths = new Map<string, AccessedPath>();
-  if (!nodes) {
+  if (!paths) {
     return { accessedPaths, parsedPaths };
   }
 
-  for (const node of nodes) {
-    const redactedPath = node.path.map((segment) =>
+  for (const path of paths) {
+    const redactedPath = path.map((segment) =>
       argumentPropertyKeys.has(segment) ? redactedArgumentPathSegment : segment
     );
     const pathString = JSON.stringify(redactedPath);
@@ -334,7 +357,7 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
   let previousArgs: ARGS | undefined = undefined;
   let previousState: STATE | undefined = undefined;
   const trackingContext = options?.trackingContext ?? createSelectorTrackingContext();
-  const accessedNodes = new Set<SelectorTrackingPathNode>();
+  const accessedPaths = new Set<AccessedPath>();
 
   const cachedSelector = (state: STATE, ...args: ARGS): R => {
     const rawValue = getRawValue(state);
@@ -344,13 +367,13 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
 
     const firstExecution = previousArgs === undefined;
     const argsChanged = firstExecution || !shallowEqual(args, previousArgs);
-    const changedNodes =
+    const changedPaths =
       traceInvalidation && !argsChanged && previousState
-        ? new Set<SelectorTrackingPathNode>()
+        ? new Set<AccessedPath>()
         : undefined;
     const stateChanged =
       !argsChanged && previousState
-        ? hasStateChanged(previousState, rawValue, accessedNodes, changedNodes)
+        ? hasStateChanged(previousState, rawValue, accessedPaths, changedPaths)
         : true;
 
     if (!argsChanged && !stateChanged && hasPreviousResult) {
@@ -366,16 +389,16 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
       return result;
     }
 
-    accessedNodes.clear();
+    accessedPaths.clear();
     const trackedState = createTrackingProxy(state, trackingContext);
     const executionStartedAt = traceExecution ? performance.now() : undefined;
-    const previousActive = activeAccessedNodes;
-    activeAccessedNodes = accessedNodes;
+    const previousActive = activeAccessedPaths;
+    activeAccessedPaths = accessedPaths;
     let maybeProxyResult: unknown;
     try {
       maybeProxyResult = selectorFunc(trackedState, ...args);
     } finally {
-      activeAccessedNodes = previousActive;
+      activeAccessedPaths = previousActive;
     }
     const result = getRawValue(maybeProxyResult);
     const executionDurationMs =
@@ -404,10 +427,10 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
         : undefined;
       const argumentPropertyKeys = getArgumentPropertyKeys(args);
       const accessedMetadata = traceExecution
-        ? materializePathMetadata(accessedNodes, argumentPropertyKeys)
+        ? materializePathMetadata(accessedPaths, argumentPropertyKeys)
         : { accessedPaths: new Set<string>(), parsedPaths: new Map<string, AccessedPath>() };
       const changedMetadata = traceInvalidation
-        ? materializePathMetadata(changedNodes, argumentPropertyKeys)
+        ? materializePathMetadata(changedPaths, argumentPropertyKeys)
         : { accessedPaths: new Set<string>(), parsedPaths: new Map<string, AccessedPath>() };
       const traceParsedPaths = new Map([
         ...accessedMetadata.parsedPaths,
@@ -427,7 +450,7 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
         ...(traceInvalidation
           ? {
               invalidationReason,
-              changedAccessedPaths: changedNodes
+              changedAccessedPaths: changedPaths
                 ? changedMetadata.accessedPaths
                 : undefined,
               parsedPaths: traceParsedPaths,
@@ -459,7 +482,7 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
     hasPreviousResult = false;
     previousArgs = undefined;
     previousState = undefined;
-    accessedNodes.clear();
+    accessedPaths.clear();
   });
 
   return cachedSelector;
