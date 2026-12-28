@@ -4,9 +4,11 @@ import type { StoreSelectorCallback, StoreState } from "../../types";
 import {
   createCachedSelector,
   createSelectorTrackingContext,
+  resetSelector,
 } from "./create-cached-selector";
 import { areStoreUpdatesLocked } from "./store-update-lock";
 import type {
+  CachedSelector,
   KefirSelectorProperty,
   SelectorComputationTraceOptions,
   SelectorTrackingContext,
@@ -24,6 +26,36 @@ const getSelectorTrackingContext = (store: object): SelectorTrackingContext => {
     trackingContextByStore.set(store, trackingContext);
   }
   return trackingContext;
+};
+
+const selectorResetsByStore = new WeakMap<object, Set<CachedSelector<any, any, any[]>>>();
+
+const registerSelectorReset = (
+  store: object,
+  selector: CachedSelector<any, any, any[]>
+): void => {
+  let selectors = selectorResetsByStore.get(store);
+  if (!selectors) {
+    selectors = new Set();
+    selectorResetsByStore.set(store, selectors);
+  }
+  selectors.add(selector);
+};
+
+export const disposeSelectorsForStore = (store: object): void => {
+  const selectors = selectorResetsByStore.get(store);
+  if (selectors) {
+    for (const selector of selectors) {
+      resetSelector(selector);
+    }
+    selectorResetsByStore.delete(store);
+  }
+
+  const trackingContext = trackingContextByStore.get(store);
+  if (trackingContext) {
+    trackingContext.root.children = null;
+    trackingContextByStore.delete(store);
+  }
 };
 
 export const createKefirPropertyFromSubscribe = <T>(
@@ -67,6 +99,7 @@ export const createKefirSelectorProperty = <TStore extends StoreRuntime<any, any
     trackingContext: getSelectorTrackingContext(stateSource),
     ...traceOptions,
   });
+  registerSelectorReset(stateSource, cachedSelector);
   const getSnapshot = () => {
     if (!getArgsSnapshot) {
       throw new Error("Cannot synchronously snapshot selector observable arguments.");

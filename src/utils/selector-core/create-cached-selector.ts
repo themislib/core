@@ -303,6 +303,15 @@ const materializePathMetadata = (
   return { accessedPaths, parsedPaths };
 };
 
+// Selector instances register a reset so a Store can release their retained
+// metadata (previous state/result, accessed paths) on disposal instead of
+// holding the last state tree in memory after the Store is gone.
+const selectorResets = new WeakMap<CachedSelector<any, any, any[]>, () => void>();
+
+export const resetSelector = (selector: CachedSelector<any, any, any[]>): void => {
+  selectorResets.get(selector)?.();
+};
+
 export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = undefined>(
   selectorFunc: CachedSelector<STATE, R, ARGS>,
   options?: CreateCachedSelectorOptions<STATE, R, ARGS>
@@ -327,7 +336,7 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
   const trackingContext = options?.trackingContext ?? createSelectorTrackingContext();
   const accessedNodes = new Set<SelectorTrackingPathNode>();
 
-  return (state: STATE, ...args: ARGS): R => {
+  const cachedSelector = (state: STATE, ...args: ARGS): R => {
     const rawValue = getRawValue(state);
     if (options?.lockUpdatesPredicate?.(rawValue) && hasPreviousResult) {
       return previousResult as R;
@@ -444,4 +453,14 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
 
     return finalResult;
   };
+
+  selectorResets.set(cachedSelector, () => {
+    previousResult = undefined;
+    hasPreviousResult = false;
+    previousArgs = undefined;
+    previousState = undefined;
+    accessedNodes.clear();
+  });
+
+  return cachedSelector;
 };
