@@ -19,10 +19,10 @@ export type { KefirSelectorProperty } from "../types";
 
 const trackingContextByStore = new WeakMap<object, SelectorTrackingContext>();
 
-const getSelectorTrackingContext = (store: object): SelectorTrackingContext => {
+const getSelectorTrackingContext = (store: StoreRuntime<any, any>): SelectorTrackingContext => {
   let trackingContext = trackingContextByStore.get(store);
   if (!trackingContext) {
-    trackingContext = createSelectorTrackingContext();
+    trackingContext = createSelectorTrackingContext(store.selectorPathCacheSize);
     trackingContextByStore.set(store, trackingContext);
   }
   return trackingContext;

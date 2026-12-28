@@ -267,6 +267,8 @@ Selector emissions are scheduled and coalesced by a shared StoreRuntime-owned Ke
 
 Because Store-created selectors already cache accessed state paths, track arguments, reuse same-source/same-selector/same-stable-args direct outputs, and coalesce emissions, do not add extra memoization, manual cache maps, debounce/throttle wrappers, `requestAnimationFrame` schedulers, or writable/signal proxies around selector callbacks or selector calls solely for performance. Use normal selector composition with `.select(state, ...args)` inside another selector, pass primitive scalar selector arguments where possible, and tune the public Store constructor options when UI/stream coalescing needs an explicit FPS.
 
+Selector accessed-path metadata is held in a bounded rotating cache so a long-lived Store does not accumulate distinct paths without bound. Two generations (primary + backup) each retain up to `pathCacheSize` entries (default `1000`); when the primary generation fills it rotates to backup, the old backup is cleared and reused as the new primary, and the oldest paths are evicted. Tune it with the `pathCacheSize` Store constructor option (a positive integer) only when an app observes an unusual number of distinct paths in one session; the default is appropriate for normal state shapes.
+
 There is no separate public fast-selector API. Direct reactive outputs and React
 `.useValue` use the cadenced Store stream; `.select(store.state, ...plainArgs)` and
 saga `.effect(...plainArgs)` are uncadenced one-shot reads. Selector-channel sagas

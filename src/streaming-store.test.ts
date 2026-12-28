@@ -185,6 +185,7 @@ describe('StreamingStore', () => {
       throttledSelectorFrequency: 10,
       sagaMonitor: false,
       logReduxActions: false,
+      pathCacheSize: 1000,
       traceSelectors: expect.objectContaining({
         traceExecution: false,
         traceCache: false,
@@ -192,6 +193,20 @@ describe('StreamingStore', () => {
       }),
     });
     expect(values).toEqual([0, 2, 3]);
+  });
+
+  it('validates and exposes the pathCacheSize Store option', () => {
+    const store = new StreamingStore(
+      { counter: counterReducer },
+      undefined,
+      { pathCacheSize: 42 }
+    );
+    expect(store.selectorPathCacheSize).toBe(42);
+    expect((store as any).storeOptions.pathCacheSize).toBe(42);
+
+    expect(
+      () => new StreamingStore({ counter: counterReducer }, undefined, { pathCacheSize: 0 })
+    ).toThrow(RangeError);
   });
 
   it('shares requested cadence ticks across stream selectors and stays idle between updates', () => {

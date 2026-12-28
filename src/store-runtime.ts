@@ -610,6 +610,10 @@ export abstract class StoreRuntime<
     return { ...this.reducers };
   }
 
+  get selectorPathCacheSize(): number {
+    return this.storeOptions.pathCacheSize;
+  }
+
   get state(): StoreBoundState<TStateMap> {
     if (!this.storeContext) {
       throw new Error(
