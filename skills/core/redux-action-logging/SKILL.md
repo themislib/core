@@ -28,18 +28,12 @@ Pass `logReduxActions: true` in the **third Store constructor argument**. Pass
 `undefined` as the middleware argument when no middleware is configured.
 
 ```ts
-import { Store } from '@themislib/core/streaming-store';
-import { StreamingStore } from '@themislib/core/streaming-store';
 import { StreamingStore } from '@themislib/core/streaming-store';
 
-const svelteStore = new Store(reducers, undefined, { logReduxActions: true });
-const reactStore = new StreamingStore(reducers, undefined, { logReduxActions: true });
-const streamingStore = new StreamingStore(reducers, undefined, { logReduxActions: true });
+const store = new StreamingStore(reducers, undefined, { logReduxActions: true });
 ```
 
-Use the constructor corresponding to the app's Store family; do not combine
-Svelte, React, and Streaming lifecycle patterns in one app. The option is
-shared by all three families and is disabled when omitted or set to `false`.
+The option is disabled when omitted or set to `false`.
 
 ## Store-owned logging streams
 

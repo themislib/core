@@ -149,17 +149,15 @@ Repeated `init()` does not duplicate timers. The initializer disposer or
 `store.dispose()` stops the timer and clears pending period data. Re-init may
 start a fresh timer; cadence remains immediate and separate.
 
-## Store-family symmetry and lifecycle
+## Store symmetry and lifecycle
 
-All families share tracing options, events, summaries, privacy, and activation:
+The framework-agnostic `StreamingStore` shares tracing options, events, summaries, privacy, and activation:
 
-| Family | Public direct selector output |
+| Store | Public direct selector output |
 | --- | --- |
-| `Store` from `@themislib/core/streaming-store` | Svelte `Readable` |
-| `StreamingStore` from `@themislib/core/streaming-store` | Preact `ReadonlySignal` |
 | `StreamingStore` from `@themislib/core/streaming-store` | Kefir `Observable` |
 
-Do not mix family-specific lifecycle patterns in one app.
+Do not mix lifecycle patterns across separate runtime contexts in one app.
 
 Initialize before direct reactive selector calls; retain/call the `store.init()`
 disposer when finished. Equivalent `store.dispose()` evicts direct outputs,

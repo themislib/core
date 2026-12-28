@@ -40,7 +40,7 @@ The top-level store lives at `src/store.ts` (or wherever you export your `Store`
 
 ```typescript
 // src/store.ts
-import { Store } from '<selected Store family package>';
+import { StreamingStore } from '@themislib/core/streaming-store';
 import type { StoreState } from '@themislib/core/types';
 import { mySliceReducer } from './slices/my-slice/my-slice-slice';
 import { mySliceSaga } from './slices/my-slice/sagas/my-slice-saga';
