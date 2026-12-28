@@ -8,6 +8,7 @@ import {
   DEFAULT_THROTTLED_SELECTOR_FREQUENCY,
   validateThrottledSelectorFrequency,
 } from './utils/selector-core/throttled-selector-options';
+import { DEFAULT_PATH_CACHE_SIZE } from './utils/selector-core/create-cached-selector';
 
 export {
   DEFAULT_THROTTLED_SELECTOR_FREQUENCY,
@@ -16,7 +17,8 @@ export {
   validateThrottledSelectorFrequency,
 } from './utils/selector-core/throttled-selector-options';
 
-export const DEFAULT_PATH_CACHE_SIZE = 1000;
+export { DEFAULT_PATH_CACHE_SIZE };
+
 export const MIN_PATH_CACHE_SIZE = 1;
 
 export const validatePathCacheSize = (size: number): number => {

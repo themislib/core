@@ -1,5 +1,4 @@
 import { shallowEqual } from "fast-equals";
-import { DEFAULT_PATH_CACHE_SIZE } from "../../store-options";
 import type {
   AccessedPath,
   CachedSelector,
@@ -116,6 +115,7 @@ const isCollectionLike = (item: object): boolean => {
 // rotates to backup, the old backup is cleared and becomes the new primary, and
 // the oldest paths are evicted. String path metadata is only materialized when a
 // trace reporter is configured.
+export const DEFAULT_PATH_CACHE_SIZE = 1000;
 const pathKeySeparator = "\u0001";
 
 let activeAccessedPaths: Set<AccessedPath> | null = null;
