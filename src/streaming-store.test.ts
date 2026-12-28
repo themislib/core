@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { StreamingStore } from './streaming-store';
 import { sagaManager } from './slices/saga-manager/sagas/manager';
 import { getRegisteredSelectorCountForStore } from './utils/selector-core/kefir-selector';
+import { getOutputCachePrimitiveNodeCount } from './utils/selector-core/selector-output-cache';
 
 const mockSagaTask = { cancel: vi.fn() };
 const mockSagaMiddleware = Object.assign(
@@ -346,5 +347,18 @@ describe('StreamingStore', () => {
     const subscription = select().observe((value) => values.push(value));
     expect(values).toEqual([7]);
     subscription.unsubscribe();
+  });
+
+  it('prunes output-cache nodes for distinct arguments once their output is evicted', () => {
+    const store = new StreamingStore({ counter: counterReducer });
+    store.init();
+    const select = store.createSelector((state, id: string) => id);
+    const selectorFunc = select.select;
+
+    for (let i = 0; i < 100; i++) {
+      select(`id-${i}`).observe(() => {}).unsubscribe();
+    }
+
+    expect(getOutputCachePrimitiveNodeCount(store, selectorFunc)).toBe(0);
   });
 });
