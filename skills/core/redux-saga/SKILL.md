@@ -51,7 +51,7 @@ Before editing code or docs that use this skill:
 
 `createSagaMiddleware(options)` creates Redux middleware. Supported options include initial `context`, `sagaMonitor`, `onError`, `effectMiddlewares`, and a custom `channel` used by `take` and `put` effects.
 
-In themis app setup, the concrete Store owns saga middleware creation. Use this low-level API reference to understand redux-saga behavior, but configure Store-owned monitoring by passing `{ sagaMonitor: true }` in the third `Store`/`ReactStore`/`StreamingStore` constructor options argument instead of replacing the middleware. Omitted or `false` saga monitoring remains disabled.
+In themis app setup, the concrete Store owns saga middleware creation. Use this low-level API reference to understand redux-saga behavior, but configure Store-owned monitoring by passing `{ sagaMonitor: true }` in the third `StreamingStore` constructor options argument instead of replacing the middleware. Omitted or `false` saga monitoring remains disabled.
 
 `middleware.run(saga, ...args)` returns a `Task` descriptor and drives yielded
 plain Effect objects until the generator returns, throws, or is cancelled.

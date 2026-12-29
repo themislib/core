@@ -55,6 +55,7 @@ import { normalizeSelectorTracingOptions, normalizeStoreOptions } from './store-
 import { createSelectorCadenceSource } from './utils/selector-core/throttled-selector-options';
 import { renderAccessedPaths } from './utils/selector-core/create-cached-selector';
 import { evictSelectorOutputsForStateSource } from './utils/selector-core/selector-output-cache';
+import { disposeSelectorsForStore } from './utils/selector-core/kefir-selector';
 import { registerSelectorTracingBridge } from './utils/selector-core/selector-tracing-bridge';
 import {
   getEmptySelectorTraceSummary,
@@ -609,6 +610,10 @@ export abstract class StoreRuntime<
     return { ...this.reducers };
   }
 
+  get selectorPathCacheSize(): number {
+    return this.storeOptions.pathCacheSize;
+  }
+
   get state(): StoreBoundState<TStateMap> {
     if (!this.storeContext) {
       throw new Error(
@@ -924,6 +929,7 @@ export abstract class StoreRuntime<
   dispose(): void {
     this.disposeLogger();
     evictSelectorOutputsForStateSource(this);
+    disposeSelectorsForStore(this);
     this.disposeSelectorTraceSummaryInterval();
 
     if (!this.storeContext) {

@@ -17,11 +17,11 @@ triggers:
 
 Use this skill for Themis's abort-aware native fetch helper. The canonical
 human-facing contract and longer examples are in
-`@themislib/themis/docs/SAGAS.md` under **Abort-aware API Calls**.
+`@themislib/core/docs/SAGAS.md` under **Abort-aware API Calls**.
 
 ## Public API
 
-- Import `fetchSaga` from `@themislib/themis/saga` and call it with the same
+- Import `fetchSaga` from `@themislib/core/saga` and call it with the same
   inputs as native `fetch` inside a typed-redux-saga generator.
 - It returns a native `Response`, including for non-2xx HTTP statuses. Check
   `response.ok` and `response.status` when the caller needs an HTTP error path.
@@ -60,7 +60,7 @@ Check the HTTP status and consume the body at the call site:
 
 ```ts
 import { call } from "typed-redux-saga";
-import { fetchSaga } from "@themislib/themis/saga";
+import { fetchSaga } from "@themislib/core/saga";
 
 type Item = { id: string; name: string };
 
@@ -78,5 +78,5 @@ function* loadItem() {
 ## See also
 
 - `core/sagas` — general typed-redux-saga implementation and lifecycle routing.
-- `@themislib/themis/docs/SAGAS.md#abort-aware-api-calls` — full request,
+- `@themislib/core/docs/SAGAS.md#abort-aware-api-calls` — full request,
   response, and cancellation contract.

@@ -1,5 +1,5 @@
 import { createSelector } from "../../../../src/utils/selector-core/create-cached-selector";
-import { Store } from "@themislib/themis/svelte-store";
+import { StreamingStore } from "@themislib/core/streaming-store";
 
 const store = new Store();
 const makeSelector = store.createSelector;

@@ -18,7 +18,7 @@ triggers:
 # Selector tracing — evidence-oriented performance diagnosis
 
 Diagnose recomputation, output-cache reuse, invalidation, scheduling, and duration.
-Public reference: `@themislib/themis/docs/SELECTORS.md` → Selector Tracing
+Public reference: `@themislib/core/docs/SELECTORS.md` → Selector Tracing
 Diagnostics. Runtime/types are evidence, not a second public API.
 
 ## Scope and safety rules
@@ -39,7 +39,7 @@ Diagnostics. Runtime/types are evidence, not a second public API.
 ## Configure the Store
 
 Tracing is configured as the third constructor argument of `Store`,
-`ReactStore`, or `StreamingStore`; pass `undefined` for middleware when there is
+`StreamingStore`, or `StreamingStore`; pass `undefined` for middleware when there is
 no middleware configuration.
 
 ```ts
@@ -149,17 +149,15 @@ Repeated `init()` does not duplicate timers. The initializer disposer or
 `store.dispose()` stops the timer and clears pending period data. Re-init may
 start a fresh timer; cadence remains immediate and separate.
 
-## Store-family symmetry and lifecycle
+## Store symmetry and lifecycle
 
-All families share tracing options, events, summaries, privacy, and activation:
+The framework-agnostic `StreamingStore` shares tracing options, events, summaries, privacy, and activation:
 
-| Family | Public direct selector output |
+| Store | Public direct selector output |
 | --- | --- |
-| `Store` from `@themislib/themis/svelte-store` | Svelte `Readable` |
-| `ReactStore` from `@themislib/themis/react-store` | Preact `ReadonlySignal` |
-| `StreamingStore` from `@themislib/themis/streaming-store` | Kefir `Observable` |
+| `StreamingStore` from `@themislib/core/streaming-store` | Kefir `Observable` |
 
-Do not mix family-specific lifecycle patterns in one app.
+Do not mix lifecycle patterns across separate runtime contexts in one app.
 
 Initialize before direct reactive selector calls; retain/call the `store.init()`
 disposer when finished. Equivalent `store.dispose()` evicts direct outputs,

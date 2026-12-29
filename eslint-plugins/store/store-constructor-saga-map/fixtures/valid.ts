@@ -1,4 +1,4 @@
-import { Store } from "@themislib/themis/svelte-store";
+import { StreamingStore } from "@themislib/core/streaming-store";
 import { todosSaga } from "./sagas/todos-saga";
 import { todosReducer } from "./todos-slice";
 

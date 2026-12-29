@@ -8,6 +8,7 @@ import {
   DEFAULT_THROTTLED_SELECTOR_FREQUENCY,
   validateThrottledSelectorFrequency,
 } from './utils/selector-core/throttled-selector-options';
+import { DEFAULT_PATH_CACHE_SIZE } from './utils/selector-core/create-cached-selector';
 
 export {
   DEFAULT_THROTTLED_SELECTOR_FREQUENCY,
@@ -15,6 +16,19 @@ export {
   MAX_THROTTLED_SELECTOR_FREQUENCY,
   validateThrottledSelectorFrequency,
 } from './utils/selector-core/throttled-selector-options';
+
+export { DEFAULT_PATH_CACHE_SIZE };
+
+export const MIN_PATH_CACHE_SIZE = 1;
+
+export const validatePathCacheSize = (size: number): number => {
+  if (typeof size !== 'number' || !Number.isInteger(size) || size < MIN_PATH_CACHE_SIZE) {
+    throw new RangeError(
+      `Store option "pathCacheSize" must be a positive integer. Received ${String(size)}.`
+    );
+  }
+  return size;
+};
 
 export const DEFAULT_SELECTOR_TRACE_MIN_DURATION_MS = 0;
 export const DEFAULT_SELECTOR_TRACE_MIN_RECOMPUTATION_COUNT = 0;
@@ -144,6 +158,7 @@ export const normalizeStoreOptions = (options: StoreOptions = {}): NormalizedSto
   sagaMonitor: options.sagaMonitor === true,
   logReduxActions: options.logReduxActions === true,
   traceSelectors: normalizeSelectorTracingOptions(options.traceSelectors),
+  pathCacheSize: validatePathCacheSize(options.pathCacheSize ?? DEFAULT_PATH_CACHE_SIZE),
   loggerFactory:
     options.loggerFactory === undefined
       ? undefined

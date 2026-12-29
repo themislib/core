@@ -13,7 +13,7 @@ triggers:
 ---
 # State Serialization
 
-> Operational checklist for reducer state shape. Full rationale and examples: `@themislib/themis/docs/REDUCERS.md` → State Serialization Rules. Reducer API: `@themislib/themis/utils/store/create-reducer`; canonical checklist: [Do](#do) and [Don't](#dont).
+> Operational checklist for reducer state shape. Full rationale and examples: `@themislib/core/docs/REDUCERS.md` → State Serialization Rules. Reducer API: `@themislib/core/utils/store/create-reducer`; canonical checklist: [Do](#do) and [Don't](#dont).
 
 ## Use when
 
@@ -51,8 +51,8 @@ type TodosState = {
 ### Store timestamps as numbers or ISO strings
 
 ```ts
-import { createAction } from "@themislib/themis/utils/store/create-action";
-import { createReducer } from "@themislib/themis/utils/store/create-reducer";
+import { createAction } from "@themislib/core/utils/store/create-action";
+import { createReducer } from "@themislib/core/utils/store/create-reducer";
 
 const markSynced = createAction("todos/markSynced", (syncedAtMs: number, syncedAtIso: string) => ({ syncedAtMs, syncedAtIso }));
 
@@ -79,7 +79,7 @@ const failedState = { error: toSerializableError(new Error("network failed")) };
 ### Use records or collections instead of Map and Set
 
 ```ts
-import { type Collection, createCollection } from "@themislib/themis/utils/collections/collection-utils";
+import { type Collection, createCollection } from "@themislib/core/utils/collections/collection-utils";
 
 type Todo = { id: string; title: string };
 type TodosState = {
@@ -110,8 +110,8 @@ describe("todos state serialization", () => {
 ### ❌ Bad: non-serializable state and reducer-created values
 
 ```ts
-import { createAction } from "@themislib/themis/utils/store/create-action";
-import { createReducer } from "@themislib/themis/utils/store/create-reducer";
+import { createAction } from "@themislib/core/utils/store/create-action";
+import { createReducer } from "@themislib/core/utils/store/create-reducer";
 
 // BAD: Date, Map, Set, Promise, class instances, and Error do not belong in Redux state.
 type Todo = { id: string; title: string };
@@ -140,7 +140,7 @@ export const reducer = createReducer<TodosState>(initialState).with(markTouched,
 
 ## See also
 
-- `@themislib/themis/docs/REDUCERS.md` — human reference for serialization rules and examples.
+- `@themislib/core/docs/REDUCERS.md` — human reference for serialization rules and examples.
 - `core/reducers/SKILL.md` — reducer purity and same-reference no-op behavior.
 - `core/collections/SKILL.md` — serializable normalized entity storage.
 - `core/state-integrity/SKILL.md` — derived values and canonical ownership.

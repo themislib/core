@@ -7,7 +7,7 @@
     "skipLibCheck": true,
     "baseUrl": "../../../..",
     "paths": {
-      "@themislib/themis/svelte-store": ["src/svelte-store.ts"]
+      "@themislib/core/streaming-store": ["src/streaming-store.ts"]
     }
   },
   "include": ["./type-aware-*.ts"]

@@ -245,6 +245,13 @@ export type StoreOptions = {
    */
   traceSelectors?: boolean | SelectorTracingOptions;
   /**
+   * Maximum number of distinct selector accessed paths retained per cache
+   * generation. The cache keeps two rotating generations (primary + backup),
+   * so up to 2x this value is retained before the oldest paths are evicted.
+   * Defaults to 1000 and accepts positive integers.
+   */
+  pathCacheSize?: number;
+  /**
    * Creates a Store-owned logger subscription for this instance's trace streams.
    * The returned disposer is called when the Store is disposed.
    */
@@ -255,6 +262,7 @@ export type NormalizedStoreOptions = {
   sagaMonitor: boolean;
   logReduxActions: boolean;
   traceSelectors: NormalizedSelectorTracingOptions;
+  pathCacheSize: number;
   loggerFactory?: StoreLoggerFactory;
 };
 export type StoreReducerState<Reducer> = Reducer extends StoreReducerFunction<infer State> ? State : never;

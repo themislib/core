@@ -22,12 +22,12 @@ triggers:
 ---
 # Sagas — agent implementation rules
 
-Use this skill when editing saga code or writing instructions for saga changes. Keep this file short and operational; `@themislib/themis/docs/SAGAS.md` is the canonical human-facing guide for concepts, API shape, tradeoffs, and examples.
+Use this skill when editing saga code or writing instructions for saga changes. Keep this file short and operational; `@themislib/core/docs/SAGAS.md` is the canonical human-facing guide for concepts, API shape, tradeoffs, and examples.
 
 ## Canonical references
 
-- Human guide: `@themislib/themis/docs/SAGAS.md`
-- Public API: `@themislib/themis/saga`; utility leaf exports include `@themislib/themis/utils/sagas/debounce-saga`, `@themislib/themis/utils/sagas/retry-with-timeout`, and `@themislib/themis/utils/sagas/wrap-async-generator`. Store-utility saga internals are implementation context only.
+- Human guide: `@themislib/core/docs/SAGAS.md`
+- Public API: `@themislib/core/saga`; utility leaf exports include `@themislib/core/utils/sagas/debounce-saga`, `@themislib/core/utils/sagas/retry-with-timeout`, and `@themislib/core/utils/sagas/wrap-async-generator`. Store-utility saga internals are implementation context only.
 - Related skills: `core/actions`, `core/state-integrity`, `core/fetch-saga`, `core/saga-manager`, `core/selector-channels`, `core/wait-for`, `core/testing`
 
 ## When to use sagas
@@ -50,7 +50,7 @@ Use this skill when editing saga code or writing instructions for saga changes. 
 - Settle promise-bearing requests through their instance callbacks on success, failure, and cancellation; see the explicit rejection policy in `core/actions`.
 - Keep retried work idempotent when using `retryWithTimeout`.
 - Keep stream handlers passed to `wrapStreamingGenerator` package-generic; do not add app-specific logging/reporting dependencies to the utility.
-- Configure optional saga monitoring through the third Store/ReactStore/StreamingStore constructor options object as `{ sagaMonitor: true }`; omitted or `false` monitors stay disabled.
+- Configure optional saga monitoring through the third StreamingStore constructor options object as `{ sagaMonitor: true }`; omitted or `false` monitors stay disabled.
 
 ## Don't
 
@@ -75,7 +75,7 @@ Use this skill when editing saga code or writing instructions for saga changes. 
 - For async generators, use `wrapStreamingGenerator` from saga code and handle stream errors locally at the call site if app reporting is needed.
 - For native fetch calls, use `core/fetch-saga` for response status/body handling, request sharing, and cancellation lifetime rules.
 - For saga lifetime placement in components, services, or tests, follow [Application saga startup](#application-saga-startup); per-owner cancellation and whole-Store teardown belong to [Store saga lifecycle](../saga-manager/SKILL.md#store-saga-lifecycle).
-- For saga monitoring, keep the normal constructor shape and pass `new Store(reducers, middleware, { throttledSelectorFrequency, sagaMonitor: true })` or the equivalent `ReactStore`/`StreamingStore` options object.
+- For saga monitoring, keep the normal constructor shape and pass `new Store(reducers, middleware, { throttledSelectorFrequency, sagaMonitor: true })` or the equivalent `StreamingStore`/`StreamingStore` options object.
 - For saga manager crash records and cleanup, read [Core Patterns](../saga-manager/SKILL.md#core-patterns); for auto-restart and backoff, read [Start, stop, restart, and backoff mechanics](../saga-manager/SKILL.md#start-stop-restart-and-backoff-mechanics).
 
 ## Application saga startup
@@ -148,7 +148,7 @@ function* watchRefreshRequests() {
 
 ```ts
 import { call, put } from "typed-redux-saga";
-import { retryWithTimeout } from "@themislib/themis/saga";
+import { retryWithTimeout } from "@themislib/core/saga";
 
 function* syncRemoteState() {
   const outcome = yield* retryWithTimeout(
@@ -165,7 +165,7 @@ function* syncRemoteState() {
 
 ```ts
 import { call, put } from "typed-redux-saga";
-import { wrapStreamingGenerator } from "@themislib/themis/saga";
+import { wrapStreamingGenerator } from "@themislib/core/saga";
 
 function* streamMessages(
   openStream: (signal: AbortSignal) => AsyncGenerator<MessageChunk, MessageChunk | null | undefined, unknown>
@@ -200,7 +200,7 @@ function* streamMessages(
 
 ## See also
 
-- `@themislib/themis/docs/SAGAS.md` — full saga concepts, APIs, and examples.
+- `@themislib/core/docs/SAGAS.md` — full saga concepts, APIs, and examples.
 - [Store saga lifecycle](../saga-manager/SKILL.md#store-saga-lifecycle) and [Core Patterns](../saga-manager/SKILL.md#core-patterns) — canonical lifecycle, crash storage/cleanup, restart, and backoff mechanics.
 - `core/selector-channels` — selector change watchers and selector-backed channels.
 - `core/wait-for` — one-shot selector predicate waits.

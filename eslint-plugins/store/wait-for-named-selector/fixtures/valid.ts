@@ -1,4 +1,4 @@
-import { waitFor } from "@themislib/themis/saga";
+import { waitFor } from "@themislib/core/saga";
 import { selectReady } from "../todos-selectors";
 
 export function* todosSaga() {

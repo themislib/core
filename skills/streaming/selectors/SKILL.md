@@ -9,9 +9,9 @@ requires:
   - streaming
   - core/state-integrity
 sources:
-  - "@themislib/themis/streaming-store"
+  - "@themislib/core/streaming-store"
   - package-internal streaming selector implementation
-  - "@themislib/themis/docs/SELECTORS.md"
+  - "@themislib/core/docs/SELECTORS.md"
 triggers:
   - streaming selector
   - Kefir selector
@@ -46,7 +46,7 @@ lifecycle/setup guidance here.
   implementation internals, not package API.
 
 ```ts
-import { StreamingStore } from "@themislib/themis/streaming-store";
+import { StreamingStore } from "@themislib/core/streaming-store";
 
 export const streamStore = new StreamingStore({ todos: todosReducer });
 export const selectTodoCount = streamStore.createSelector((state) => {
@@ -90,6 +90,7 @@ tuples are owned by `../../core/selector-channels/SKILL.md` — **Do** and
 ## Selector caching
 
 - Store-created selectors have internal selector-result caching/memoization.
+- Accessed-path metadata is held in a bounded rotating cache (primary + backup generations) so a long-lived Store does not accumulate distinct paths without bound. Each generation holds up to `pathCacheSize` entries (default `1000`); tune it via the `pathCacheSize` Store constructor option (a positive integer) only for state shapes that read an unusual number of distinct paths in one session.
 - Direct Kefir `Observable` outputs are cached per StreamingStore instance + selector + arguments. Never-observed outputs and concurrent live consumers reuse the same observable. Removing one of several consumers retains it; removing the final observer evicts that output even if JavaScript references remain. The next identical call creates a new observable. Store disposal evicts all its outputs; cache counts are not active-observer counts.
 - `.withStore(streamStore)` accepts an initialized StreamingStore object, not its raw Kefir stream. That Store is the cache source key and supplies state for computation. Two Store objects have separate cache entries even if they expose the same internal state stream.
 - Do not wrap selector callbacks or selector calls in extra `memoize`, `cache`, manual cache maps, debounce, or throttle layers solely for performance.
@@ -117,7 +118,7 @@ is needed, and compose through `.select(state)` when another selector owns the
 collection read.
 
 ```ts
-import { getItem } from "@themislib/themis/utils/collections/collection-utils";
+import { getItem } from "@themislib/core/utils/collections/collection-utils";
 
 export const selectTodo = streamStore.createSelector((state, id: string) => {
   return getItem(state.todos.collection, id);

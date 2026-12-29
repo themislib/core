@@ -28,18 +28,12 @@ Pass `logReduxActions: true` in the **third Store constructor argument**. Pass
 `undefined` as the middleware argument when no middleware is configured.
 
 ```ts
-import { Store } from '@themislib/themis/svelte-store';
-import { ReactStore } from '@themislib/themis/react-store';
-import { StreamingStore } from '@themislib/themis/streaming-store';
+import { StreamingStore } from '@themislib/core/streaming-store';
 
-const svelteStore = new Store(reducers, undefined, { logReduxActions: true });
-const reactStore = new ReactStore(reducers, undefined, { logReduxActions: true });
-const streamingStore = new StreamingStore(reducers, undefined, { logReduxActions: true });
+const store = new StreamingStore(reducers, undefined, { logReduxActions: true });
 ```
 
-Use the constructor corresponding to the app's Store family; do not combine
-Svelte, React, and Streaming lifecycle patterns in one app. The option is
-shared by all three families and is disabled when omitted or set to `false`.
+The option is disabled when omitted or set to `false`.
 
 ## Store-owned logging streams
 
@@ -47,7 +41,7 @@ The Store exposes a frozen `traceStreams` collection of six read-only Kefir stre
 `selectorDetail`, `selectorSummary`, `selectorCadence`, `sagaMonitor`,
 `runtimeError`, and `reduxAction`. The collection exposes no emitters and does not
 permit consumers to publish events. Public `StoreTraceStreams` and
-`StoreLoggerFactory` types are available from `@themislib/themis/types` and
+`StoreLoggerFactory` types are available from `@themislib/core/types` and
 re-exported by each Store-family entrypoint.
 
 When `logReduxActions: true`, `reduxAction` is produced by pure middleware:
@@ -134,7 +128,7 @@ non-empty period aggregate directly, independently of the custom logger. See
 [Aggregate summaries](../selector-tracing/SKILL.md#aggregate-summaries).
 
 ```ts
-import type { StoreLoggerFactory, StoreOptions } from '@themislib/themis/types';
+import type { StoreLoggerFactory, StoreOptions } from '@themislib/core/types';
 
 const loggerFactory: StoreLoggerFactory = (streams) => {
   const subscription = streams.runtimeError.observe(reportRuntimeError);

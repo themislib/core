@@ -39,14 +39,10 @@ function isRuntimeImportSpecifier(declaration, specifier) {
 }
 
 const storeConstructorByImportSource = new Map([
-  ["@themislib/themis/svelte-store", "Store"],
-  ["@themislib/themis/react-store", "ReactStore"],
-  ["@themislib/themis/streaming-store", "StreamingStore"],
+  ["@themislib/core/streaming-store", "StreamingStore"],
 ]);
 
 const storeTypeDeclarationFiles = new Map([
-  ["Store", ["../src/svelte-store.ts", "../dist/svelte-store.d.ts"]],
-  ["ReactStore", ["../src/react-store.ts", "../dist/react-store.d.ts"]],
   ["StreamingStore", ["../src/streaming-store.ts", "../dist/streaming-store.d.ts"]],
 ].map(([name, paths]) => [name, new Set(paths.map((path) => fileURLToPath(new URL(path, import.meta.url)).replace(/\\/g, "/")))]));
 

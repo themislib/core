@@ -81,7 +81,7 @@ Each waiting consumer can cancel independently through saga cancellation or its 
 Sharing ends when fetch delivers a Response, not when its body finishes. Nothing is cached after success, failure or final cancellation. On the shareable GET/HEAD path, caller signals stop controlling the transport and response bodies after delivery, even when only one consumer was waiting. Excluded independent fetches retain native caller-signal body cancellation. Saga cancellation only covers the pending helper call in either case.
 
 ```typescript
-import { callWithAbort, fetchSaga } from "@themislib/themis/saga";
+import { callWithAbort, fetchSaga } from "@themislib/core/saga";
 
 function* loadItems() {
   const response = yield* fetchSaga("/api/items");
@@ -203,14 +203,14 @@ pass plain, stable selector arguments just as you would to `.effect(...)`; do no
 pass or subscribe to direct Svelte `Readable`, React `ReadonlySignal`, or Kefir
 `Observable` selector outputs.
 
-**Public API:** `@themislib/themis/saga`
+**Public API:** `@themislib/core/saga`
 
 ### `takeLatestFromSelector` — Most Common
 
 Cancel previous worker when a new value arrives:
 
 ```typescript
-import { takeLatestFromSelector } from "@themislib/themis/saga";
+import { takeLatestFromSelector } from "@themislib/core/saga";
 
 function* watchCurrentItem() {
   yield* takeLatestFromSelector(selectCurrentItemId, function* ({ payload, prevPayload }) {
@@ -224,7 +224,7 @@ function* watchCurrentItem() {
 ### `takeEveryFromSelector` — Spawn for Each Change
 
 ```typescript
-import { takeEveryFromSelector } from "@themislib/themis/saga";
+import { takeEveryFromSelector } from "@themislib/core/saga";
 
 function* watchAllChanges() {
   yield* takeEveryFromSelector(selectSomeValue, function* ({ payload }) {
@@ -236,7 +236,7 @@ function* watchAllChanges() {
 ### `takeLeadingFromSelector` — Ignore While Running
 
 ```typescript
-import { takeLeadingFromSelector } from "@themislib/themis/saga";
+import { takeLeadingFromSelector } from "@themislib/core/saga";
 
 function* watchWithThrottle() {
   yield* takeLeadingFromSelector(selectSomeValue, function* ({ payload }) {
@@ -271,7 +271,7 @@ require or receive a Svelte readable state wrapper, React signal, or Kefir
 observable from saga context.
 
 ```typescript
-import { createChannelFromSelector } from "@themislib/themis/saga";
+import { createChannelFromSelector } from "@themislib/core/saga";
 
 function* complexWatcher() {
   const channel = yield* createChannelFromSelector(mySelector);
@@ -346,7 +346,7 @@ Use `retryWithTimeout` when a saga operation may fail transiently but should not
 
 ```typescript
 import { call, put } from "typed-redux-saga";
-import { retryWithTimeout } from "@themislib/themis/saga";
+import { retryWithTimeout } from "@themislib/core/saga";
 
 function* syncRemoteState() {
   const outcome = yield* retryWithTimeout(
@@ -370,7 +370,7 @@ Use `wrapStreamingGenerator` to consume an `AsyncGenerator` from saga code. It f
 
 ```typescript
 import { call, put } from "typed-redux-saga";
-import { wrapStreamingGenerator } from "@themislib/themis/saga";
+import { wrapStreamingGenerator } from "@themislib/core/saga";
 
 function* consumeStream(
   openStream: (signal: AbortSignal) => AsyncGenerator<MessageChunk, MessageChunk | null | undefined, unknown>
@@ -445,7 +445,7 @@ These actions and the reducer state path are package internals unless they are i
 Saga monitoring is disabled by default. To observe redux-saga effects with the Store-owned monitor, pass `{ sagaMonitor: true }` through the same third Store constructor options object used for selector scheduling:
 
 ```typescript
-import { Store } from "@themislib/themis/svelte-store";
+import { Store } from "@themislib/core/streaming-store";
 import { counterReducer } from "./counter-slice";
 
 export const store = new Store(

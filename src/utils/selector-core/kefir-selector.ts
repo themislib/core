@@ -1,12 +1,76 @@
 import Kefir, { type Observable, type Property } from "kefir";
 import type { StoreRuntime } from "../../store-runtime";
 import type { StoreSelectorCallback, StoreState } from "../../types";
-import { createCachedSelector } from "./create-cached-selector";
+import {
+  createCachedSelector,
+  createSelectorTrackingContext,
+  resetSelector,
+} from "./create-cached-selector";
 import { areStoreUpdatesLocked } from "./store-update-lock";
-import type { KefirSelectorProperty, SelectorComputationTraceOptions } from "../types";
+import type {
+  CachedSelector,
+  KefirSelectorProperty,
+  SelectorComputationTraceOptions,
+  SelectorTrackingContext,
+} from "../types";
 import { shallowEqual } from "fast-equals";
 
 export type { KefirSelectorProperty } from "../types";
+
+const trackingContextByStore = new WeakMap<object, SelectorTrackingContext>();
+
+const getSelectorTrackingContext = (store: StoreRuntime<any, any>): SelectorTrackingContext => {
+  let trackingContext = trackingContextByStore.get(store);
+  if (!trackingContext) {
+    trackingContext = createSelectorTrackingContext(store.selectorPathCacheSize);
+    trackingContextByStore.set(store, trackingContext);
+  }
+  return trackingContext;
+};
+
+const selectorResetsByStore = new WeakMap<object, Set<CachedSelector<any, any, any[]>>>();
+
+const registerSelectorReset = (
+  store: object,
+  selector: CachedSelector<any, any, any[]>
+): void => {
+  let selectors = selectorResetsByStore.get(store);
+  if (!selectors) {
+    selectors = new Set();
+    selectorResetsByStore.set(store, selectors);
+  }
+  selectors.add(selector);
+};
+
+const unregisterSelectorReset = (
+  store: object,
+  selector: CachedSelector<any, any, any[]>
+): void => {
+  const selectors = selectorResetsByStore.get(store);
+  if (selectors) {
+    selectors.delete(selector);
+  }
+};
+
+export const disposeSelectorsForStore = (store: object): void => {
+  const selectors = selectorResetsByStore.get(store);
+  if (selectors) {
+    for (const selector of selectors) {
+      resetSelector(selector);
+    }
+    selectorResetsByStore.delete(store);
+  }
+
+  const trackingContext = trackingContextByStore.get(store);
+  if (trackingContext) {
+    trackingContext.pathCache.primary.clear();
+    trackingContext.pathCache.backup.clear();
+    trackingContextByStore.delete(store);
+  }
+};
+
+export const getRegisteredSelectorCountForStore = (store: object): number =>
+  selectorResetsByStore.get(store)?.size ?? 0;
 
 export const createKefirPropertyFromSubscribe = <T>(
   getSnapshot: () => T,
@@ -46,6 +110,7 @@ export const createKefirSelectorProperty = <TStore extends StoreRuntime<any, any
 ): KefirSelectorProperty<R> => {
   const cachedSelector = createCachedSelector<StoreState<TStore>, ARGS, R>(selectorFunc, {
     lockUpdatesPredicate: areStoreUpdatesLocked,
+    trackingContext: getSelectorTrackingContext(stateSource),
     ...traceOptions,
   });
   const getSnapshot = () => {
@@ -66,19 +131,22 @@ export const createKefirSelectorProperty = <TStore extends StoreRuntime<any, any
     ? selected.toProperty(getSnapshot)
     : selected.toProperty()) as Property<R, any>;
 
-  if (!onInactive) {
-    return { property: selectedProperty, getSnapshot };
-  }
-
+  // Register the cached selector only while the output is actively watched, so a
+  // long-lived Store does not retain selectors for outputs that were evicted when
+  // their last subscriber left. On deactivation the selector is reset (releasing
+  // its retained state/result/args/accessed-paths) and unregistered.
   const property = (Kefir.stream<R, any>((emitter) => {
     const subscription = selectedProperty.observe({
       value: (value) => emitter.value(value),
       error: (error) => emitter.error(error),
       end: () => emitter.end(),
     });
+    registerSelectorReset(stateSource, cachedSelector);
     return () => {
       subscription.unsubscribe();
-      onInactive();
+      unregisterSelectorReset(stateSource, cachedSelector);
+      resetSelector(cachedSelector);
+      onInactive?.();
     };
   }).toProperty(getArgsSnapshot ? getSnapshot : undefined) as Property<R, any>);
 

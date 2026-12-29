@@ -1,4 +1,4 @@
-import { takeLatestFromSelector } from "@themislib/themis/saga";
+import { takeLatestFromSelector } from "@themislib/core/saga";
 import { selectReady } from "../todos-selectors";
 
 function* readyWorker() {}

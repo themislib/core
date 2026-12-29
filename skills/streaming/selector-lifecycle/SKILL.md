@@ -9,9 +9,9 @@ requires:
   - streaming
   - streaming/selectors
 sources:
-  - "@themislib/themis/streaming-store"
+  - "@themislib/core/streaming-store"
   - package-internal streaming selector implementation
-  - "@themislib/themis/docs/SELECTORS.md"
+  - "@themislib/core/docs/SELECTORS.md"
 triggers:
   - stream selector lifecycle
   - observe selector stream

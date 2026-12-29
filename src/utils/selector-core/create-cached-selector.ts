@@ -6,6 +6,8 @@ import type {
   SelectorArgumentChange,
   SelectorInvalidationReason,
   SelectorResultOutcome,
+  SelectorPathCache,
+  SelectorTrackingContext,
 } from "../types";
 
 export type {
@@ -20,6 +22,8 @@ export type {
   SelectorResultOutcome,
   SelectorTrace,
   SelectorTraceReporter,
+  SelectorPathCache,
+  SelectorTrackingContext,
 } from "../types";
 
 const proxyValuesWeakMap = new WeakMap<object, unknown>();
@@ -68,26 +72,6 @@ const getArgumentPropertyKeys = (args: readonly unknown[]): Set<string | symbol>
   return keys;
 };
 
-const redactAccessedPathMetadata = (
-  accessedPaths: Set<string> | undefined,
-  parsedPaths: Map<string, AccessedPath>,
-  argumentPropertyKeys: Set<string | symbol>
-): { accessedPaths: Set<string>; parsedPaths: Map<string, AccessedPath> } => {
-  const redactedPaths = new Set<string>();
-  const redactedParsedPaths = new Map<string, AccessedPath>();
-  for (const pathString of accessedPaths ?? []) {
-    const path = parsedPaths.get(pathString);
-    if (!path) continue;
-    const redactedPath = path.map((segment) =>
-      argumentPropertyKeys.has(segment) ? redactedArgumentPathSegment : segment
-    );
-    const redactedPathString = JSON.stringify(redactedPath);
-    redactedPaths.add(redactedPathString);
-    redactedParsedPaths.set(redactedPathString, redactedPath);
-  }
-  return { accessedPaths: redactedPaths, parsedPaths: redactedParsedPaths };
-};
-
 export const getRawValue = <R>(maybeProxy: R): R => {
   if (maybeProxy === null || (typeof maybeProxy !== "object" && typeof maybeProxy !== "function")) {
     return maybeProxy;
@@ -121,32 +105,77 @@ const isCollectionLike = (item: object): boolean => {
   return true;
 };
 
-// Path keys are built incrementally from length-prefixed segments (so a property
-// name embedding the separator cannot collide with a genuine nested path), and
-// tracking proxies are cached per (raw target, path key) in a per-selector context
-// so unchanged subtrees reuse their proxies across recomputes instead of
-// rebuilding the whole proxy tree and re-stringifying full paths on every access.
+// Selectors share a single Proxy per (state object, path) via a shared tracking
+// context, instead of each selector building its own Proxy tree. The get trap is
+// context-free: it reads the currently-executing selector's accessed-paths set
+// from a transient module-level pointer (set/restored with try/finally around
+// each selector run). Accessed paths are stored in a bounded rotating cache
+// (primary + backup generations) so a long-lived session does not accumulate
+// distinct path metadata without bound: when the primary generation fills, it
+// rotates to backup, the old backup is cleared and becomes the new primary, and
+// the oldest paths are evicted. String path metadata is only materialized when a
+// trace reporter is configured.
+export const DEFAULT_PATH_CACHE_SIZE = 1000;
 const pathKeySeparator = "\u0001";
 
-export interface TrackingContext {
-  accessedPaths: Set<string>;
-  readonly parsedPaths: Map<string, AccessedPath>;
-  readonly proxyCache: WeakMap<object, Map<string, object>>;
-}
+let activeAccessedPaths: Set<AccessedPath> | null = null;
 
-export const createTrackingContext = (
-  parsedPaths: Map<string, AccessedPath>
-): TrackingContext => ({
-  accessedPaths: new Set(),
-  parsedPaths,
+const createPathCache = (maxSize: number): SelectorPathCache => ({
+  primary: new Map(),
+  backup: new Map(),
+  maxSize,
+});
+
+const rotatePathCache = (cache: SelectorPathCache): void => {
+  const oldPrimary = cache.primary;
+  const oldBackup = cache.backup;
+  oldBackup.clear();
+  cache.primary = oldBackup;
+  cache.backup = oldPrimary;
+};
+
+const buildPathKey = (parentPathKey: string, segment: string | symbol): string => {
+  const encoded = typeof segment === "symbol" ? String(segment) : segment;
+  const encodedSegment = `${encoded.length}:${encoded}`;
+  return parentPathKey === "" ? encodedSegment : parentPathKey + pathKeySeparator + encodedSegment;
+};
+
+const getOrCreatePath = (
+  cache: SelectorPathCache,
+  pathKey: string,
+  parentPath: AccessedPath,
+  segment: string | symbol
+): AccessedPath => {
+  const primaryPath = cache.primary.get(pathKey);
+  if (primaryPath !== undefined) {
+    return primaryPath;
+  }
+
+  const backupPath = cache.backup.get(pathKey);
+  if (backupPath !== undefined) {
+    return backupPath;
+  }
+
+  const path = [...parentPath, segment];
+  if (cache.primary.size >= cache.maxSize) {
+    rotatePathCache(cache);
+  }
+  cache.primary.set(pathKey, path);
+  return path;
+};
+
+export const createSelectorTrackingContext = (
+  maxSize = DEFAULT_PATH_CACHE_SIZE
+): SelectorTrackingContext => ({
+  pathCache: createPathCache(maxSize),
   proxyCache: new WeakMap(),
 });
 
 export const createTrackingProxy = <T>(
   target: T,
-  context: TrackingContext,
-  pathKey = "",
-  currentPath: AccessedPath = []
+  context: SelectorTrackingContext,
+  parentPathKey = "",
+  parentPath: AccessedPath = []
 ): T => {
   if (target === null || target === undefined || typeof target !== "object") {
     return target;
@@ -155,7 +184,7 @@ export const createTrackingProxy = <T>(
   const rawTarget = getRawValue(target) as object;
   let proxiesByPath = context.proxyCache.get(rawTarget);
   if (proxiesByPath) {
-    const cachedProxy = proxiesByPath.get(pathKey);
+    const cachedProxy = proxiesByPath.get(parentPathKey);
     if (cachedProxy) {
       return cachedProxy as T;
     }
@@ -175,16 +204,12 @@ export const createTrackingProxy = <T>(
         return value;
       }
 
-      const segment = typeof prop === "symbol" ? String(prop) : prop;
-      const encodedSegment = segment.length + ":" + segment;
-      const pathString =
-        pathKey === "" ? encodedSegment : pathKey + pathKeySeparator + encodedSegment;
-      let newPath = context.parsedPaths.get(pathString);
-      if (!newPath) {
-        newPath = [...currentPath, prop];
-        context.parsedPaths.set(pathString, newPath);
+      const pathKey = buildPathKey(parentPathKey, prop);
+      const path = getOrCreatePath(context.pathCache, pathKey, parentPath, prop);
+      const accessed = activeAccessedPaths;
+      if (accessed) {
+        accessed.add(path);
       }
-      context.accessedPaths.add(pathString);
 
       if (
         value !== null &&
@@ -192,7 +217,7 @@ export const createTrackingProxy = <T>(
         !Array.isArray(value) &&
         !isCollectionLike(value)
       ) {
-        return createTrackingProxy(value, context, pathString, newPath);
+        return createTrackingProxy(value, context, pathKey, path);
       }
 
       return value;
@@ -200,23 +225,23 @@ export const createTrackingProxy = <T>(
   });
 
   proxyValuesWeakMap.set(proxy, rawTarget);
-  proxiesByPath.set(pathKey, proxy);
+  proxiesByPath.set(parentPathKey, proxy);
 
   return proxy as T;
 };
 
-const isValueChangedAtPath = <STATE>(
+const isPathChanged = <STATE>(
+  path: AccessedPath,
   prevState: STATE,
-  nextState: STATE,
-  path: AccessedPath
+  nextState: STATE
 ): boolean => {
-  let currentPrev: any = prevState;
-  let currentNext: any = nextState;
+  let prev: any = prevState;
+  let next: any = nextState;
 
   for (const key of path) {
-    currentPrev = currentPrev ? currentPrev[key] : undefined;
-    currentNext = currentNext ? currentNext[key] : undefined;
-    if (currentPrev === currentNext) {
+    prev = prev ? prev[key] : undefined;
+    next = next ? next[key] : undefined;
+    if (prev === next) {
       return false;
     }
   }
@@ -227,27 +252,25 @@ const isValueChangedAtPath = <STATE>(
 export const hasStateChanged = <STATE>(
   oldState: STATE,
   newState: STATE,
-  accessedPaths: Set<string>,
-  parsedPaths: Map<string, AccessedPath>,
-  changedAccessedPaths?: Set<string>
+  accessedPaths: Set<AccessedPath>,
+  changedPaths?: Set<AccessedPath>
 ): boolean => {
-  let stateChanged = false;
-  for (const pathStr of accessedPaths) {
-    const path = parsedPaths.get(pathStr);
-    if (!path) {
+  let anyChanged = false;
+
+  for (const path of accessedPaths) {
+    if (!isPathChanged(path, oldState, newState)) {
       continue;
     }
 
-    if (isValueChangedAtPath(oldState, newState, path)) {
-      if (!changedAccessedPaths) {
-        return true;
-      }
-      changedAccessedPaths.add(pathStr);
-      stateChanged = true;
+    if (!changedPaths) {
+      return true;
     }
+
+    changedPaths.add(path);
+    anyChanged = true;
   }
 
-  return stateChanged;
+  return anyChanged;
 };
 
 const getArgumentType = (args: readonly unknown[], position: number): string => {
@@ -281,6 +304,37 @@ const getChangedArguments = (
   return changes;
 };
 
+const materializePathMetadata = (
+  paths: Set<AccessedPath> | undefined,
+  argumentPropertyKeys: Set<string | symbol>
+): { accessedPaths: Set<string>; parsedPaths: Map<string, AccessedPath> } => {
+  const accessedPaths = new Set<string>();
+  const parsedPaths = new Map<string, AccessedPath>();
+  if (!paths) {
+    return { accessedPaths, parsedPaths };
+  }
+
+  for (const path of paths) {
+    const redactedPath = path.map((segment) =>
+      argumentPropertyKeys.has(segment) ? redactedArgumentPathSegment : segment
+    );
+    const pathString = JSON.stringify(redactedPath);
+    accessedPaths.add(pathString);
+    parsedPaths.set(pathString, redactedPath);
+  }
+
+  return { accessedPaths, parsedPaths };
+};
+
+// Selector instances register a reset so a Store can release their retained
+// metadata (previous state/result, accessed paths) on disposal instead of
+// holding the last state tree in memory after the Store is gone.
+const selectorResets = new WeakMap<CachedSelector<any, any, any[]>, () => void>();
+
+export const resetSelector = (selector: CachedSelector<any, any, any[]>): void => {
+  selectorResets.get(selector)?.();
+};
+
 export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = undefined>(
   selectorFunc: CachedSelector<STATE, R, ARGS>,
   options?: CreateCachedSelectorOptions<STATE, R, ARGS>
@@ -298,60 +352,60 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
   const traceArguments = Boolean(traceReporter && options?.traceArguments);
   const traceResults = Boolean(traceReporter && options?.traceResults);
   const traceState = traceReporter ? { recomputationCount: 0 } : undefined;
-  let previousSelectResult: { value: R } | undefined = undefined;
+  let previousResult: R | undefined = undefined;
+  let hasPreviousResult = false;
   let previousArgs: ARGS | undefined = undefined;
   let previousState: STATE | undefined = undefined;
-  let accessedPaths: Set<string> = new Set();
-  const parsedPaths = new Map<string, AccessedPath>();
-  const trackingContext = createTrackingContext(parsedPaths);
+  const trackingContext = options?.trackingContext ?? createSelectorTrackingContext();
+  const accessedPaths = new Set<AccessedPath>();
 
-  return (state: STATE, ...args: ARGS): R => {
+  const cachedSelector = (state: STATE, ...args: ARGS): R => {
     const rawValue = getRawValue(state);
-    if (options?.lockUpdatesPredicate?.(rawValue) && previousSelectResult !== undefined) {
-      return previousSelectResult.value;
+    if (options?.lockUpdatesPredicate?.(rawValue) && hasPreviousResult) {
+      return previousResult as R;
     }
 
     const firstExecution = previousArgs === undefined;
     const argsChanged = firstExecution || !shallowEqual(args, previousArgs);
-    const changedAccessedPaths =
+    const changedPaths =
       traceInvalidation && !argsChanged && previousState
-        ? new Set<string>()
+        ? new Set<AccessedPath>()
         : undefined;
     const stateChanged =
       !argsChanged && previousState
-        ? hasStateChanged(
-            previousState,
-            rawValue,
-            accessedPaths,
-            parsedPaths,
-            changedAccessedPaths
-          )
+        ? hasStateChanged(previousState, rawValue, accessedPaths, changedPaths)
         : true;
 
-    if (!argsChanged && !stateChanged && previousSelectResult !== undefined) {
+    if (!argsChanged && !stateChanged && hasPreviousResult) {
       previousState = rawValue;
-      return previousSelectResult.value;
+      return previousResult as R;
     }
 
     if (rawValue !== state) {
       const result = selectorFunc(state, ...args);
       previousArgs = args;
-      previousSelectResult = { value: result };
+      previousResult = result;
+      hasPreviousResult = true;
       return result;
     }
 
-    const newAccessedPaths = new Set<string>();
-    trackingContext.accessedPaths = newAccessedPaths;
+    accessedPaths.clear();
     const trackedState = createTrackingProxy(state, trackingContext);
     const executionStartedAt = traceExecution ? performance.now() : undefined;
-    const maybeProxyResult = selectorFunc(trackedState, ...args);
+    const previousActive = activeAccessedPaths;
+    activeAccessedPaths = accessedPaths;
+    let maybeProxyResult: unknown;
+    try {
+      maybeProxyResult = selectorFunc(trackedState, ...args);
+    } finally {
+      activeAccessedPaths = previousActive;
+    }
     const result = getRawValue(maybeProxyResult);
     const executionDurationMs =
       executionStartedAt === undefined ? undefined : performance.now() - executionStartedAt;
-    const previousResult = previousSelectResult;
     const retainedPreviousReference =
-      previousResult !== undefined && shallowEqual(previousResult.value, result);
-    const finalResult: R = retainedPreviousReference ? previousResult.value : result;
+      hasPreviousResult && shallowEqual(previousResult, result);
+    const finalResult: R = retainedPreviousReference ? (previousResult as R) : result;
 
     if (traceState) {
       traceState.recomputationCount += 1;
@@ -372,27 +426,23 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
             : "changed"
         : undefined;
       const argumentPropertyKeys = getArgumentPropertyKeys(args);
-      const redactedAccessedPathMetadata = redactAccessedPathMetadata(
-        traceExecution ? newAccessedPaths : undefined,
-        parsedPaths,
-        argumentPropertyKeys
-      );
-      const redactedChangedPathMetadata = redactAccessedPathMetadata(
-        traceInvalidation ? changedAccessedPaths : undefined,
-        parsedPaths,
-        argumentPropertyKeys
-      );
+      const accessedMetadata = traceExecution
+        ? materializePathMetadata(accessedPaths, argumentPropertyKeys)
+        : { accessedPaths: new Set<string>(), parsedPaths: new Map<string, AccessedPath>() };
+      const changedMetadata = traceInvalidation
+        ? materializePathMetadata(changedPaths, argumentPropertyKeys)
+        : { accessedPaths: new Set<string>(), parsedPaths: new Map<string, AccessedPath>() };
       const traceParsedPaths = new Map([
-        ...redactedAccessedPathMetadata.parsedPaths,
-        ...redactedChangedPathMetadata.parsedPaths,
+        ...accessedMetadata.parsedPaths,
+        ...changedMetadata.parsedPaths,
       ]);
       traceReporter?.({
         selectorFunc,
         recomputationCount: traceState.recomputationCount,
         ...(traceExecution
           ? {
-              accessedPathCount: redactedAccessedPathMetadata.accessedPaths.size,
-              accessedPaths: redactedAccessedPathMetadata.accessedPaths,
+              accessedPathCount: accessedMetadata.accessedPaths.size,
+              accessedPaths: accessedMetadata.accessedPaths,
               parsedPaths: traceParsedPaths,
               executionDurationMs,
             }
@@ -400,8 +450,8 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
         ...(traceInvalidation
           ? {
               invalidationReason,
-              changedAccessedPaths: changedAccessedPaths
-                ? redactedChangedPathMetadata.accessedPaths
+              changedAccessedPaths: changedPaths
+                ? changedMetadata.accessedPaths
                 : undefined,
               parsedPaths: traceParsedPaths,
             }
@@ -419,11 +469,21 @@ export const createCachedSelector = <STATE, ARGS extends unknown[] = [], R = und
       });
     }
 
-    previousSelectResult = { value: finalResult };
+    previousResult = finalResult;
+    hasPreviousResult = true;
     previousArgs = args;
     previousState = rawValue;
-    accessedPaths = newAccessedPaths;
 
     return finalResult;
   };
+
+  selectorResets.set(cachedSelector, () => {
+    previousResult = undefined;
+    hasPreviousResult = false;
+    previousArgs = undefined;
+    previousState = undefined;
+    accessedPaths.clear();
+  });
+
+  return cachedSelector;
 };
